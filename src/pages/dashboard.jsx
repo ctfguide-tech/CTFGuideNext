@@ -1,21 +1,50 @@
+import { useContext } from 'react';
 import Head from 'next/head';
+import Link from 'next/link';
+import { ArrowUpRight, MapPin } from 'lucide-react';
+import { Context } from '@/context';
 import { Footer } from '@/components/Footer';
 import { StandardNav } from '@/components/StandardNav';
-import { DashboardHeader } from '@/components/dashboard/DashboardHeader';
+import { Avatar } from '@/components/profile/player/Shared';
 import ChallengeCard from '@/components/profile/ChallengeCard';
 import { SolveStreak } from '@/components/dashboard/SolveStreak';
 import OnboardingModal from '@/components/modals/OnboardingModal';
 import { useDashboardData } from '@/components/extracted/shard-09/useDashboardData';
 import { DashboardOnboardingTasks } from '@/components/extracted/shard-09/DashboardOnboardingTasks';
 import { DashboardSidebar } from '@/components/extracted/shard-09/DashboardSidebar';
+import s from '@/components/dashboard/Dashboard.module.css';
+
+function ProfileHeader({ account }) {
+  const { username, profilePic, role } = useContext(Context);
+  const user = account ?? { username, profileImage: profilePic, role };
+  if (!user.username) return <h1 className={s.title}>Dashboard</h1>;
+  return (
+    <header>
+      <Link className={s.identity} href={`/users/${encodeURIComponent(user.username)}`} aria-label={`${user.username} profile`}>
+        <Avatar key={user.profileImage || user.username} user={user} size={56} />
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <h1 className={s.title}>{user.username}</h1>
+            {user.role === 'ADMIN' && <span className={s.developer}>Developer</span>}
+            {user.role === 'PRO' && <span className={s.pro}>Pro</span>}
+          </div>
+          {user.location && (
+            <p className={s.location}><MapPin size={14} aria-hidden /><span className="truncate">{user.location}</span></p>
+          )}
+        </div>
+        <span className={s.profileLink}><span className="hidden sm:inline">View profile</span><ArrowUpRight size={17} aria-hidden /></span>
+      </Link>
+    </header>
+  );
+}
 
 function ChallengeSection({ title, items }) {
   return (
-    <section className="min-w-0 p-4">
-      <h2 className="mb-4 text-2xl font-semibold">{title}</h2>
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
-        {items ? items.map((challenge) => (
-          <ChallengeCard key={challenge.id} challenge={challenge} className="min-w-0" />
+    <section>
+      <h2 className={s.heading}>{title}</h2>
+      <div className={s.cards}>
+        {items ? items.map(challenge => (
+          <ChallengeCard key={challenge.id} challenge={challenge} />
         )) : (
           <>
             <ChallengeCard />
@@ -44,17 +73,17 @@ export default function Dashboard() {
       </Head>
       <div className="flex min-h-screen flex-col">
         <StandardNav />
-        <DashboardHeader account={account ?? null} />
-        <main className="mx-auto mt-4 flex w-full max-w-7xl flex-1 flex-col items-start text-neutral-50 md:mt-8 lg:flex-row">
-          <div className="w-full min-w-0">
-            <div className="p-4">
+        <main className={s.main}>
+          <ProfileHeader account={account} />
+          <div className={s.columns}>
+            <div className={s.content}>
               <SolveStreak streak={streak} retry={retry} />
+              <DashboardOnboardingTasks account={account} streak={streak} />
+              <ChallengeSection title="Recommended Challenges" items={recommended} />
+              <ChallengeSection title="Popular Challenges" items={popular} />
             </div>
-            <DashboardOnboardingTasks account={account} streak={streak} />
-            <ChallengeSection title="Recommended Challenges" items={recommended} />
-            <ChallengeSection title="Popular Challenges" items={popular} />
+            <DashboardSidebar activities={activities} role={account?.role} />
           </div>
-          <DashboardSidebar activities={activities} role={account?.role} />
         </main>
         <Footer />
       </div>

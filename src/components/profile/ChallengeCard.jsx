@@ -1,142 +1,77 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import Skeleton from 'react-loading-skeleton';
-import { EyeIcon, PuzzlePieceIcon } from '@heroicons/react/20/solid';
+import { ArrowDown, ArrowUp, CircleCheck, Code2, Crown, Eye, Puzzle } from 'lucide-react';
+import { Avatar } from './player/Shared';
 import request from '@/utils/request';
+import s from './ChallengeCard.module.css';
 
-const COLOR_TEXT = {
-  BEGINNER: 'bg-blue-500 text-blue-50',
-  EASY: 'bg-green-500 text-green-50',
-  MEDIUM: 'bg-orange-500 text-orange-50',
-  HARD: 'bg-red-500 text-red-50',
-  INSANE: 'bg-purple-500 text-purple-50',
-};
-
-const COLOR_BORDER = {
-  BEGINNER: 'border-blue-500',
-  EASY: 'border-green-500',
-  MEDIUM: 'border-orange-500',
-  HARD: 'border-red-500',
-  INSANE: 'border-purple-500',
-};
-
-function MetricStat({ value }) {
-  return value !== undefined ? value : <Skeleton width={20} />;
-}
-
-function CreatorRoleBadge({ role }) {
-  if (role === 'ADMIN') {
-    return (
-      <span className="text-red-500 text-xs ml-1">
-        <i className="fas fa-code fa-fw" aria-hidden="true" />
-      </span>
-    );
-  }
-  if (role === 'PRO') {
-    return (
-      <span className="text-yellow-500 text-xs ml-1">
-        <i className="fas fa-crown fa-fw" aria-hidden="true" />
-      </span>
-    );
-  }
-  return null;
-}
-
-function ChallengeCardSkeleton({ className = '', ...props }) {
-  return (
-    <div {...props} className={`bg-neutral-800 w-full rounded-sm pl-8 pr-6 py-4 leading-8 ${className}`}>
-      <Skeleton baseColor="#262626" highlightColor="#3a3a3a" width="10rem" />
-      <Skeleton baseColor="#262626" highlightColor="#3a3a3a" width="12rem" />
-      <Skeleton baseColor="#262626" highlightColor="#3a3a3a" width="4rem" />
-      <Skeleton baseColor="#262626" highlightColor="#3a3a3a" />
-    </div>
-  );
-}
-
-/**
- * @param {import('react').HTMLAttributes<HTMLDivElement> & { challenge: {id: string, title: string, category: string, difficulty: string, createdAt: string, creator: string, views: number, likes: number} }} props
- */
-const ChallengeCard = ({ challenge, className = '', ...props }) => {
-  const creatorUsername = challenge?.creator;
-  const fallbackPfp = `https://robohash.org/${encodeURIComponent(creatorUsername || 'user')}.png?set=set1&size=150x150`;
-  const [creatorPfp, setCreatorPfp] = useState('');
+function Creator({ username }) {
   const [creator, setCreator] = useState(null);
 
   useEffect(() => {
-    if (!creatorUsername) return undefined;
-    let cancelled = false;
+    if (!username) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    request(`${process.env.NEXT_PUBLIC_API_URL}/users/${encodeURIComponent(username)}`, 'GET', null, { signal })
+      .then(user => {
+        if (!signal.aborted) setCreator(user);
+      });
+    return () => controller.abort();
+  }, [username]);
 
-    async function fetchCreatorData() {
-      const endPoint = `${process.env.NEXT_PUBLIC_API_URL}/users/${creatorUsername}`;
-      const result = await request(endPoint, 'GET', null);
-      if (cancelled) return;
-      setCreator(result);
-      setCreatorPfp(result?.profileImage || '');
-    }
+  const name = username || 'Anonymous';
+  return (
+    <span className={s.creator}>
+      <span aria-hidden>
+        <Avatar key={creator?.profileImage || name} user={{ username: name, profileImage: creator?.profileImage }} size={20} />
+      </span>
+      <span className={s.name}>@{name}</span>
+      {creator?.role === 'PRO' && <Crown size={14} aria-label="Pro" className="text-amber-300" />}
+      {creator?.role === 'ADMIN' && <Code2 size={15} aria-label="Developer" className="text-blue-300" />}
+    </span>
+  );
+}
 
-    fetchCreatorData();
-    return () => {
-      cancelled = true;
-    };
-  }, [creatorUsername]);
+function Metric({ icon: Icon, count, label }) {
+  return (
+    <span className={s.metric} title={label}>
+      <Icon size={15} aria-hidden />
+      {(count ?? 0).toLocaleString('en-US')}<span className="sr-only"> {label}</span>
+    </span>
+  );
+}
 
+export default function ChallengeCard({ challenge, className = '', heading: Heading = 'h3', ...props }) {
   if (!challenge) {
-    return <ChallengeCardSkeleton className={className} {...props} />;
+    return (
+      <div className={`${s.card} ${s.loading} ${className}`} aria-hidden {...props}>
+        <span /><span /><span />
+      </div>
+    );
   }
 
-  const borderClass = COLOR_BORDER[challenge.difficulty] || '';
-  const solvedBgClass = challenge.solved ? 'bg-green-900/50' : 'bg-[#212121]';
-  const badgeClass = COLOR_TEXT[challenge.difficulty] || '';
-
+  const { title, creator, solved, views, upvotes, downvotes } = challenge;
+  const category = Array.isArray(challenge.category) ? challenge.category.join(', ') : challenge.category;
+  const difficulty = challenge.difficulty?.toLowerCase();
   return (
-    <Link
-      {...props}
-      className={`group w-full border-l-4 ${borderClass} ${solvedBgClass} px-5 py-6 transition-colors duration-300 hover:bg-[#2c2c2c] ${className}`}
-      href={`/challenges/${challenge.id}`}
-    >
-      <div className="flex justify-between">
-        <h1 className="truncate text-2xl text-white w-2/3">{challenge.title}</h1>
-        <div className="flex items-center text-gray-400">
-          <span className="text-green-300">
-            <i className="fas fa-arrow-up text-green-300" aria-hidden="true" />{' '}
-            <MetricStat value={challenge.upvotes} />
-          </span>
-          <span className="ml-2 text-red-300">
-            <i className="fas fa-arrow-down text-red-200" aria-hidden="true" />{' '}
-            <MetricStat value={challenge.downvotes} />
-          </span>
-        </div>
+    <Link {...props} className={`${s.card} ${className}`} href={`/challenges/${challenge.id || challenge.challengeId}`}>
+      <div className={s.row}>
+        <Heading className={s.title} title={title}>{title}</Heading>
+        {difficulty && <span className={s.badge} data-level={difficulty}>{difficulty}</span>}
       </div>
-
-      <div className="mt-2 flex items-center text-gray-400">
-        <img
-          className="h-5 w-5 mr-2 rounded-full"
-          src={creatorPfp || fallbackPfp}
-          onError={() => setCreatorPfp('/default_pfp.jpeg')}
-          alt={`${creatorUsername || 'Creator'} avatar`}
-        />
-        <span className="truncate">@{creatorUsername}</span>
-        <CreatorRoleBadge role={creator?.role} />
+      <div className={s.row}>
+        <Creator username={creator} />
+        {solved && <span className={s.solved}><CircleCheck size={14} aria-hidden /> Solved</span>}
       </div>
-
-      <div className="mt-4 flex flex-wrap items-center gap-y-2">
-        <PuzzlePieceIcon className="h-5 w-5 mr-2 text-white" aria-hidden="true" />
-        <span className="min-w-0 truncate text-white">
-          {Array.isArray(challenge.category) ? challenge.category.join(', ') : challenge.category}
+      <div className={s.meta}>
+        <span className={s.category}>
+          <Puzzle size={15} aria-hidden />
+          <span title={category}>{category || 'Other'}</span>
         </span>
-        <span className={`ml-4 px-2 rounded-sm text-sm font-bold capitalize ${badgeClass}`}>
-          {challenge.difficulty ? challenge.difficulty.toLowerCase() : <Skeleton />}
-        </span>
-
-        <div className="ml-auto flex text-gray-400">
-          <EyeIcon className="h-5 w-5 mr-2" aria-hidden="true" />
-          <span>
-            <MetricStat value={challenge.views} />
-          </span>
-        </div>
+        <Metric icon={ArrowUp} count={upvotes} label="upvotes" />
+        <Metric icon={ArrowDown} count={downvotes} label="downvotes" />
+        <Metric icon={Eye} count={views} label="views" />
       </div>
     </Link>
   );
-};
-
-export default ChallengeCard;
+}
