@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'react-toastify';
-import { MarkdownViewer } from '@/components/MarkdownViewer';
+import ReactMarkdown from 'react-markdown';
 import { fetchJson } from '@/utils/request';
 
 const baseUrl = process.env.NEXT_PUBLIC_API_URL;
@@ -47,7 +47,7 @@ function TokenBudgetBadge({ usage }) {
         </div>
       </div>
       <Link
-        href="/subscribe"
+        href="/settings/billing"
         className="rounded-md bg-blue-600 px-2.5 py-1 text-xs font-medium text-white transition-colors hover:bg-blue-500"
       >
         Go Pro
@@ -56,7 +56,12 @@ function TokenBudgetBadge({ usage }) {
   );
 }
 
-export function AIPage({ cache, setCache }) {
+export function AIPage(props) {
+  // Acknowledgement, usage and unsent drafts belong to one challenge only.
+  return <ChallengeTutor key={props.cache?.challenge?.id} {...props} />;
+}
+
+function ChallengeTutor({ cache, setCache }) {
   const challenge = cache?.challenge;
   const challengeId = challenge?.id;
 
@@ -69,6 +74,7 @@ export function AIPage({ cache, setCache }) {
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
   const messagesEndRef = useRef(null);
+  const pendingRequest = useRef(null);
 
   const messages = (challengeId && cache?.aiChats?.[challengeId]) || [];
 
@@ -125,6 +131,7 @@ export function AIPage({ cache, setCache }) {
     return () => {
       cancelled = true;
       controller.abort();
+      pendingRequest.current?.abort();
     };
   }, [challengeId]);
 
@@ -136,7 +143,9 @@ export function AIPage({ cache, setCache }) {
 
   const sendMessage = async (rawText) => {
     const text = String(rawText ?? input).trim();
-    if (!text || !challengeId || sending || tokenLimitReached) return;
+    if (!text || !challengeId || !acknowledged || sending || tokenLimitReached) return;
+    const controller = new AbortController();
+    pendingRequest.current = controller;
 
     const historyPayload = messages
       .filter((m) => !m.error)
@@ -160,6 +169,7 @@ export function AIPage({ cache, setCache }) {
         {
           method: 'POST',
           includeAuth: true,
+          signal: controller.signal,
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             message: text,
@@ -168,6 +178,7 @@ export function AIPage({ cache, setCache }) {
         }
       );
 
+      if (controller.signal.aborted) return;
       if (res.ok && res.data?.success) {
         setUsedAi(true);
         setAcknowledged(true);
@@ -202,6 +213,7 @@ export function AIPage({ cache, setCache }) {
         },
       ]);
     } catch {
+      if (controller.signal.aborted) return;
       const errorMessage = 'Network error reaching CTFGuide AI. Please try again.';
       toast.error(errorMessage);
       updateMessages([
@@ -214,6 +226,7 @@ export function AIPage({ cache, setCache }) {
         },
       ]);
     } finally {
+      pendingRequest.current = null;
       setSending(false);
     }
   };
@@ -252,7 +265,7 @@ export function AIPage({ cache, setCache }) {
             </div>
             <div>
               <h1 className="text-base font-semibold leading-tight text-white">CTFGuide AI</h1>
-              <p className="text-xs text-neutral-400">Socratic tutor · Never reveals answers</p>
+              <p className="text-xs text-neutral-400">AI hints for this challenge</p>
             </div>
           </div>
           <TokenBudgetBadge usage={usage} />
@@ -265,8 +278,7 @@ export function AIPage({ cache, setCache }) {
           >
             <i className="fas fa-ban text-amber-400" aria-hidden="true" />
             <span>
-              Points are disqualified for this challenge because CTFGuide AI was used. You can still
-              solve it for practice.
+              You used an AI hint. You can still solve this challenge for practice, but it won’t earn points.
             </span>
           </div>
         )}
@@ -274,8 +286,8 @@ export function AIPage({ cache, setCache }) {
 
       {/* Confirmation Gate before first AI use */}
       {!acknowledged && !usedAi && !solved ? (
-        <div className="flex flex-1 min-h-0 items-center justify-center overflow-y-auto p-5">
-          <div className="w-full max-w-lg rounded-lg border border-neutral-700 bg-neutral-900/80 p-5 shadow-lg">
+        <div className="flex flex-1 min-h-0 flex-col overflow-y-auto p-4">
+          <div className="m-auto w-full max-w-lg shrink-0 rounded-lg border border-neutral-700 bg-neutral-900/80 p-5 shadow-lg">
             <div className="flex items-center gap-2 text-amber-400">
               <i className="fas fa-exclamation-triangle" aria-hidden="true" />
               <h2 className="text-lg font-semibold text-white">Before using CTFGuide AI</h2>
@@ -284,22 +296,21 @@ export function AIPage({ cache, setCache }) {
             <p className="mt-2 text-sm text-neutral-300">
               CTFGuide AI can help you reason through{' '}
               <span className="font-medium text-white">{challenge?.title || 'this challenge'}</span>{' '}
-              when you&apos;re stuck, with a few ground rules:
+              when you&apos;re stuck.
             </p>
 
             <ul className="mt-4 space-y-2.5 text-sm text-neutral-200">
               <li className="flex items-start gap-2.5">
                 <i className="fas fa-ban mt-0.5 text-red-400" aria-hidden="true" />
                 <span>
-                  <strong className="text-white">Disqualifies points:</strong> Sending a message to
-                  CTFGuide AI permanently disqualifies you from earning points on this challenge.
+                  <strong className="text-white">Using an AI hint means zero points for this challenge.</strong>{' '}
+                  You can still solve it for practice. Other challenges are unaffected.
                 </span>
               </li>
               <li className="flex items-start gap-2.5">
                 <i className="fas fa-shield-alt mt-0.5 text-orange-400" aria-hidden="true" />
                 <span>
-                  <strong className="text-white">Never gives the answer:</strong> The AI does not
-                  have access to the flag and will only guide your thinking.
+                  Ask for a clue about what to try next. The tutor is designed to guide you without revealing the answer.
                 </span>
               </li>
               <li className="flex items-start gap-2.5">
@@ -307,18 +318,12 @@ export function AIPage({ cache, setCache }) {
                 <span>
                   {usage?.unlimited ? (
                     <>
-                      <strong className="text-white">Unlimited usage:</strong> Your CTFGuide Pro
-                      plan includes unlimited AI tutor tokens.
+                      Your CTFGuide Pro plan includes unlimited AI hints.
                     </>
                   ) : (
                     <>
-                      <strong className="text-white">Token limit:</strong> Free accounts include{' '}
-                      {formatNumber(usage?.tokenLimit)} AI tokens (
-                      {formatNumber(usage?.tokensRemaining)} remaining).{' '}
-                      <Link href="/subscribe" className="text-blue-400 underline hover:text-blue-300">
-                        Upgrade to CTFGuide Pro
-                      </Link>{' '}
-                      for unlimited AI usage.
+                      Free accounts include{' '}
+                      {formatNumber(usage?.tokenLimit)} AI tokens. Pro includes unlimited AI hints.
                     </>
                   )}
                 </span>
@@ -334,11 +339,11 @@ export function AIPage({ cache, setCache }) {
               >
                 {tokenLimitReached
                   ? 'Token limit reached'
-                  : 'I understand — Start AI Tutor'}
+                  : 'I understand, start tutor'}
               </button>
               {!usage?.unlimited && (
                 <Link
-                  href="/subscribe"
+                  href="/settings/billing"
                   className="rounded-md border border-blue-500/50 bg-blue-600/20 px-4 py-2 text-sm font-medium text-blue-300 transition-colors hover:bg-blue-600/30"
                 >
                   Upgrade to Pro
@@ -408,8 +413,10 @@ export function AIPage({ cache, setCache }) {
                     {msg.role === 'user' ? (
                       <p className="whitespace-pre-wrap break-words">{msg.content}</p>
                     ) : (
-                      <div className="prose prose-sm prose-invert max-w-none">
-                        <MarkdownViewer content={msg.content} />
+                      <div className="markdown max-w-none [overflow-wrap:anywhere]">
+                        <ReactMarkdown disallowedElements={['img', 'a']} unwrapDisallowed>
+                          {msg.content}
+                        </ReactMarkdown>
                       </div>
                     )}
                   </div>
@@ -443,7 +450,7 @@ export function AIPage({ cache, setCache }) {
                   </p>
                 </div>
                 <Link
-                  href="/subscribe"
+                  href="/settings/billing"
                   className="shrink-0 rounded-md bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-blue-500"
                 >
                   Upgrade to Pro
@@ -462,7 +469,7 @@ export function AIPage({ cache, setCache }) {
                   disabled={sending}
                   onChange={(e) => setInput(e.target.value)}
                   placeholder="Describe what you've tried or ask a question..."
-                  className="flex-1 rounded-md border border-neutral-600 bg-neutral-800 px-3 py-2 text-sm text-white placeholder-neutral-400 focus:border-orange-500 focus:outline-none disabled:opacity-60"
+                  className="min-w-0 flex-1 rounded-md border border-neutral-600 bg-neutral-800 px-3 py-2 text-sm text-white placeholder-neutral-400 focus:border-orange-500 focus:outline-none disabled:opacity-60"
                 />
                 <button
                   type="submit"
