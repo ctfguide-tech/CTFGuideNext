@@ -32,6 +32,7 @@ import {
   useResource,
 } from '@/components/learn/academy/learning';
 import PathArt, { palette } from '@/components/learn/academy/PathArt';
+import LabLibrary from '@/components/learn/arena/LabLibrary';
 import EarnedCertificates from '@/components/learn/academy/EarnedCertificates';
 import c from '@/components/learn/academy/EarnedCertificates.module.css';
 import s from '@/components/learn/academy/Learn.module.css';
@@ -302,7 +303,9 @@ export default function ModulesPage() {
   const { query } = useRouter();
   const state = useCatalog();
   const { data, guest } = state;
-  const view = ['modules', 'community', 'certificates'].includes(query.view)
+  const view = ['modules', 'labs', 'community', 'certificates'].includes(
+    query.view,
+  )
     ? query.view
     : 'paths';
   const lessons = data?.paths.flatMap(allLessons);
@@ -339,6 +342,7 @@ export default function ModulesPage() {
             </span>,
           ],
           ['modules', 'Modules'],
+          ['labs', 'Labs'],
           ['community', 'Community'],
           ...(showCertificates ? [['certificates', 'Certificates']] : []),
         ].map(([key, label]) => (
@@ -356,6 +360,8 @@ export default function ModulesPage() {
       <Status state={state}>
         {view === 'certificates' ? (
           <EarnedCertificates certificates={data?.certificates} guest={guest} />
+        ) : view === 'labs' ? (
+          <LabLibrary catalog={data} />
         ) : view === 'community' ? (
           <Community guest={guest} />
         ) : view === 'modules' ? (

@@ -149,11 +149,15 @@
 }
 .tabs {
   display: flex;
+  overflow-x: auto;
+  scrollbar-width: thin;
   border-bottom: 1px solid var(--line);
   gap: 28px;
   margin: 23px 0 27px;
 }
 .tabs a {
+  white-space: nowrap;
+  flex: none;
   color: var(--muted);
   padding: 12px 0;
   font-weight: 540;

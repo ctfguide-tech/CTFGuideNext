@@ -32,7 +32,9 @@ import {
 } from '@/components/learn/academy/learning';
 import CopyButton from '@/components/learn/academy/CopyButton';
 import { LessonCertificate } from '@/components/learn/academy/EarnedCertificates';
-import TerminalLab from '@/components/learn/academy/TerminalLab';
+import TerminalLab, {
+  desktopTool,
+} from '@/components/learn/academy/TerminalLab';
 import s from '@/components/learn/academy/Learn.module.css';
 
 function KnowledgeCheck({ lesson, finding, onPass }) {
@@ -178,8 +180,8 @@ function Lesson({ catalog, guest, path, unit, item }) {
   const lesson = state.data?.lesson;
   const [labOpen, setLabOpen] = useState(false);
   const [finding, setFinding] = useState('');
-  const desktopOnly =
-    lesson?.desktopOnly || lesson?.terminal?.desktop?.tool === 'wireshark';
+  const tool = desktopTool(lesson);
+  const desktopOnly = lesson?.desktopOnly || Boolean(tool?.guide);
   const labFirst = desktopOnly || lesson?.terminal?.investigation;
   const [passed, setPassed] = useState(false);
   const [earned, setEarned] = useState(null);
@@ -275,8 +277,8 @@ function Lesson({ catalog, guest, path, unit, item }) {
                     <figcaption>
                       <span>
                         <BookOpen size={16} />
-                        {desktopOnly
-                          ? 'Packet example'
+                        {tool?.guide
+                          ? tool.guide.example
                           : lesson.terminal?.investigation
                             ? 'Knowledge check example'
                             : 'Example'}
@@ -286,8 +288,8 @@ function Lesson({ catalog, guest, path, unit, item }) {
                     <pre tabIndex={0}>{lesson.example}</pre>
                   </figure>
                   <h2>
-                    {desktopOnly
-                      ? 'Read the response'
+                    {tool?.guide
+                      ? tool.guide.exercise
                       : lesson.terminal?.investigation
                         ? 'Review the example'
                         : 'Try it yourself'}
@@ -312,7 +314,10 @@ function Lesson({ catalog, guest, path, unit, item }) {
                         <LockKeyhole size={17} className="inline" /> Knowledge
                         check
                       </h2>
-                      <p>Verify your answer in the Wireshark lab first.</p>
+                      <p>
+                        Verify your finding in the {tool?.name || 'desktop'} lab
+                        first.
+                      </p>
                       <button
                         className={s.textLink}
                         type="button"

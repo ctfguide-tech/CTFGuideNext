@@ -240,15 +240,16 @@
   font-weight: 600;
   border-radius: 6px;
 }
-.packetStep b {
+.desktopStep b {
   color: #f4f7fc;
   font-weight: 600;
 }
-.packetStep > div:first-of-type {
+.desktopStep > div:first-of-type {
+  white-space: pre-line;
   margin-top: 6px;
   color: #bfc9d8;
 }
-.packetStep button:disabled {
+.desktopStep button:disabled {
   opacity: 0.5;
   cursor: default;
 }

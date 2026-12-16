@@ -86,26 +86,23 @@ function Steps({ steps, target, reveal }) {
   );
 }
 
-function PacketGuide({ steps, target, reveal }) {
+function DesktopGuide({ desktop, target, reveal }) {
+  const { guide } = tools[desktop.tool];
   return (
     <>
       <div className={s.desktopHint}>
-        <b>Using display filters</b>
-        <p>
-          Choose <strong>Fill filter</strong> or type the expression in the bar
-          above the packets. Press <kbd>Enter</kbd> or click the arrow at the
-          right of the bar to apply it. Click × to show all packets again.
-        </p>
+        <b>{guide.title}</b>
+        <p>{guide.note}</p>
       </div>
       <ol className={s.steps}>
-        {steps.map(({ title, note, filter }, index) => (
-          <li key={title} className={s.packetStep}>
+        {desktop.steps.map(({ title, note, filter }, index) => (
+          <li key={title} className={s.desktopStep}>
             <p>
               <span>{index + 1}</span>
               <b>{title}</b>
             </p>
             <div>{note}</div>
-            {filter && (
+            {desktop.tool === 'wireshark' && filter && (
               <div className={s.snippet}>
                 <code>{filter}</code>
                 <div>
@@ -132,29 +129,83 @@ function PacketGuide({ steps, target, reveal }) {
 }
 
 const tools = {
-  wireshark: ['Wireshark'],
-  calc: [
-    'LibreOffice Calc',
-    'Check the column headers, then use Data → AutoFilter to compare the rows. Switch between open spreadsheets from the top panel.',
-  ],
-  geany: [
-    'Geany',
-    'Use the tabs to compare files. Press Ctrl+F to find a value or a record ID. The Terminal button opens a shell on this desktop.',
-  ],
-  meld: [
-    'Meld',
-    'Review the highlighted changes side by side. Use the arrows to move between differences and check each change against the originals.',
-  ],
-  ghex: [
-    'GHex',
-    'Select a byte to compare its hexadecimal value with the text on the right. Check the offset at the bottom of the window.',
-  ],
+  wireshark: {
+    name: 'Wireshark',
+    guide: {
+      title: 'Using display filters',
+      note: (
+        <>
+          Choose <strong>Fill filter</strong> or type the expression in the bar
+          above the packets. Press <kbd>Enter</kbd> or click the arrow at the
+          right of the bar to apply it. Click × to show all packets again.
+        </>
+      ),
+      launch: 'The capture opens in Wireshark on a private Linux desktop.',
+      example: 'Packet example',
+      exercise: 'Read the response',
+    },
+  },
+  sqlitebrowser: {
+    name: 'DB Browser',
+    title: 'DB Browser for SQLite',
+    guide: {
+      title: 'Reading the database',
+      note: (
+        <>
+          Open <strong>Browse Data</strong> and choose a table. Click a column
+          header to sort the rows. Click it again to reverse the order.
+        </>
+      ),
+      launch:
+        'The database opens in DB Browser for SQLite on a private Linux desktop.',
+      example: 'Event example',
+      exercise: 'Reconstruct the timeline',
+    },
+  },
+  exiftool: {
+    name: 'ExifTool',
+    guide: {
+      title: 'Reading the metadata',
+      note: (
+        <>
+          ExifTool has already read the photo. Scroll up in the desktop terminal
+          to see the full report. The label in brackets identifies the group
+          each tag belongs to.
+        </>
+      ),
+      launch:
+        'A private Linux desktop opens with the photo’s ExifTool report ready to read.',
+      example: 'Metadata example',
+      exercise: 'Compare the timestamps',
+    },
+  },
+  calc: {
+    name: 'LibreOffice Calc',
+    hint: 'Check the column headers, then use Data → AutoFilter to compare the rows. Switch between open spreadsheets from the top panel.',
+  },
+  geany: {
+    name: 'Geany',
+    hint: 'Use the tabs to compare files. Press Ctrl+F to find a value or a record ID. The Terminal button opens a shell on this desktop.',
+  },
+  meld: {
+    name: 'Meld',
+    hint: 'Review the highlighted changes side by side. Use the arrows to move between differences and check each change against the originals.',
+  },
+  ghex: {
+    name: 'GHex',
+    hint: 'Select a byte to compare its hexadecimal value with the text on the right. Check the offset at the bottom of the window.',
+  },
 };
+
+export function desktopTool(lesson) {
+  const key = lesson?.terminal?.desktop?.tool;
+  return Object.hasOwn(tools, key) ? tools[key] : null;
+}
 
 function LabWindow({ lesson, desktop, close, review, children }) {
   const { terminal } = lesson;
   const { investigation } = terminal;
-  const packetLab = desktop?.tool === 'wireshark';
+  const tool = desktop && desktopTool(lesson);
   const [finding, setFinding] = useState(false);
   const back = useRef(null);
   const [target, setTarget] = useState(null);
@@ -174,7 +225,7 @@ function LabWindow({ lesson, desktop, close, review, children }) {
                   ? 'AI investigation'
                   : 'Terminal lab'}
               <span>
-                {desktop ? tools[desktop.tool][0] : terminal.workspaceTitle}
+                {tool ? tool.title || tool.name : terminal.workspaceTitle}
               </span>
             </Dialog.Title>
             <button
@@ -258,16 +309,16 @@ function LabWindow({ lesson, desktop, close, review, children }) {
                     <p>{investigation?.brief || terminal.goal}</p>
                     {investigation && <Claim investigation={investigation} />}
                     <Files files={terminal.files} />
-                    {packetLab ? (
-                      <PacketGuide
-                        steps={desktop.steps}
+                    {tool?.guide ? (
+                      <DesktopGuide
+                        desktop={desktop}
                         target={target}
                         reveal={() => setExpanded(false)}
                       />
                     ) : desktop ? (
                       <div className={s.desktopHint}>
-                        <b>{tools[desktop.tool][0]}</b>
-                        <p>{tools[desktop.tool][1]}</p>
+                        <b>{tool.name}</b>
+                        <p>{tool.hint}</p>
                         <p>Find all lesson files in Home.</p>
                       </div>
                     ) : (
@@ -297,7 +348,7 @@ function LabWindow({ lesson, desktop, close, review, children }) {
                       </>
                     ) : (
                       <>
-                        {packetLab ? null : desktop ? (
+                        {tool?.guide ? null : desktop ? (
                           <details className={s.walkthrough}>
                             <summary>
                               Optional terminal commands{' '}
@@ -338,7 +389,11 @@ function LabWindow({ lesson, desktop, close, review, children }) {
                     ? 'Desktop · ' + lesson.title
                     : terminal.workspaceTitle
                 }
-                onPasteReady={!desktop || packetLab ? setTarget : undefined}
+                onPasteReady={
+                  !desktop || desktop.tool === 'wireshark'
+                    ? setTarget
+                    : undefined
+                }
               />
             </div>
           </div>
@@ -359,10 +414,9 @@ export default function TerminalLab({
 }) {
   const { terminal } = lesson;
   const { investigation } = terminal;
-  const desktop =
-    terminal.desktop && tools[terminal.desktop.tool] ? terminal.desktop : null;
-  const packetLab = desktop?.tool === 'wireshark';
-  const desktopOnly = lesson.desktopOnly || packetLab;
+  const tool = desktopTool(lesson);
+  const desktop = tool ? terminal.desktop : null;
+  const desktopOnly = lesson.desktopOnly || Boolean(tool?.guide);
   const review = useInvestigation(lesson, initialUsage);
   const [answer, setAnswer] = useState('');
   const [result, setResult] = useState(null);
@@ -410,8 +464,8 @@ export default function TerminalLab({
       <div className={s.heading}>
         <h2>
           {desktopOnly ? <Monitor size={21} /> : <SquareTerminal size={21} />}{' '}
-          {packetLab
-            ? 'Wireshark lab'
+          {desktopOnly
+            ? (tool?.name || 'Desktop') + ' lab'
             : investigation
               ? 'AI investigation'
               : 'Terminal lab'}
@@ -446,9 +500,9 @@ export default function TerminalLab({
               aria-haspopup="dialog"
               onClick={() => setOpen('desktop')}
             >
-              {packetLab ? (
+              {desktopOnly ? (
                 <>
-                  Open Wireshark <ArrowUpRight size={16} />
+                  Open {tool.name} <ArrowUpRight size={16} />
                 </>
               ) : (
                 <>
@@ -476,12 +530,15 @@ export default function TerminalLab({
       </div>
       {desktop && (
         <p className={s.desktopNote}>
-          {packetLab
-            ? 'The capture opens on a private Linux desktop. Verify your finding there to unlock the knowledge check.'
+          {tool.guide
+            ? tool.guide.launch +
+              (result?.correct
+                ? ''
+                : ' Verify your finding to unlock the knowledge check.')
             : (isPremium
                 ? 'Desktop opens '
                 : 'Pro includes a Linux desktop with ') +
-              tools[desktop.tool][0] +
+              tool.name +
               ' and the lesson files ready to use.'}
         </p>
       )}
@@ -512,7 +569,7 @@ export default function TerminalLab({
                 autoComplete="off"
                 autoCapitalize="off"
                 spellCheck={false}
-                placeholder={packetLab ? 'IPv4 address' : 'Your answer'}
+                placeholder={desktop?.placeholder || 'Your answer'}
                 disabled={pending || result?.correct}
                 value={answer}
                 onChange={(e) => {
@@ -524,7 +581,7 @@ export default function TerminalLab({
                 <button className={s.launch} type="submit" disabled={!canCheck}>
                   {pending
                     ? 'Checking…'
-                    : packetLab
+                    : desktopOnly
                       ? 'Check answer'
                       : investigation
                         ? 'Check finding'

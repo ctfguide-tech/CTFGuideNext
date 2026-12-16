@@ -6,48 +6,43 @@ import puppeteer from 'puppeteer';
 const base = new URL(process.env.LEARN_BASE_URL || 'http://localhost:3000');
 assert.ok(['localhost', '127.0.0.1', '[::1]'].includes(base.hostname));
 
-const summary = {
-  id: 'wireshark-dns',
-  title: 'Read a DNS reply',
-  minutes: 6,
-  desktopOnly: true,
-};
-const unit = {
-  id: 'wireshark',
-  title: 'Wireshark',
-  description: 'Practice reading a saved capture.',
-  premium: true,
-  lessons: [summary],
-};
-const desktop = {
-  workspaceId: 'learn-desktop-wireshark-dns',
-  tool: 'wireshark',
-  files: ['helpdesk.pcap'],
-  steps: [
-    {
-      title: 'Show DNS replies',
-      filter: 'dns.qry.name == "helpdesk.test" && dns.flags.response == 1',
-      note: 'Apply the display filter to the saved capture.',
-    },
-    {
-      title: 'Read the answer',
-      note: 'Expand Answers in the packet details.',
-    },
-  ],
-};
-const lesson = {
-  ...summary,
-  intro: 'Review the helpdesk capture.',
-  example: 'Read a DNS response.',
-  check: { question: 'What is in the file?', options: ['Images', 'Packets'] },
-  terminal: {
-    goal: 'Identify the address returned for helpdesk.test.',
-    files: desktop.files,
-    steps: [],
-    verify: 'Which IPv4 address was returned?',
-    desktop,
+// These fixtures deliberately use invented answers, never the live exercise keys.
+const cases = [
+  {
+    id: 'wireshark-dns',
+    tool: 'wireshark',
+    label: 'Wireshark',
+    file: 'helpdesk.pcap',
+    filter: 'dns.qry.name == "helpdesk.test" && dns.flags.response == 1',
+    placeholder: 'IPv4 address',
+    answer: '192.0.2.42',
   },
-};
+  {
+    id: 'wireshark-http',
+    tool: 'wireshark',
+    label: 'Wireshark',
+    file: 'cache.pcap',
+    filter: 'http.response.code == 304',
+    placeholder: 'ETag without quotes',
+    answer: 'example-v2',
+  },
+  {
+    id: 'sqlite-timeline',
+    tool: 'sqlitebrowser',
+    label: 'DB Browser',
+    file: 'audit.sqlite',
+    placeholder: 'Event ID',
+    answer: 'EV-005',
+  },
+  {
+    id: 'exiftool-metadata',
+    tool: 'exiftool',
+    label: 'ExifTool',
+    file: 'photo.jpg',
+    placeholder: 'HH:MM:SS in UTC',
+    answer: '03:08:11',
+  },
+];
 
 function mockDesktop() {
   window.keyDowns = [];
@@ -94,7 +89,61 @@ function mockDesktop() {
   });
 }
 
-test('Premium Wireshark opens the lesson capture and checks a finding without a shell', async (t) => {
+for (const exercise of cases) {
+  test(
+    exercise.id + ' opens its assigned viewer and requires a verified finding',
+    (t) => checkDesktop(t, exercise),
+  );
+}
+
+async function checkDesktop(
+  t,
+  { id, tool, label, file, filter, placeholder, answer },
+) {
+  const summary = {
+    id,
+    title: 'Review ' + file,
+    minutes: 6,
+    desktopOnly: true,
+  };
+  const unit = {
+    id: 'evidence',
+    title: 'Evidence review',
+    description: 'Inspect a saved file.',
+    premium: true,
+    lessons: [summary],
+  };
+  const desktop = {
+    workspaceId: 'learn-desktop-' + id,
+    tool,
+    placeholder,
+    files: [file],
+    steps: [
+      {
+        title: 'Look at the evidence',
+        note: 'Select the first record.',
+        // Even malformed lesson data must never turn another app into a filter target.
+        filter: filter || 'unexpected-filter',
+      },
+      { title: 'Compare the results', note: 'Review both entries.' },
+    ],
+  };
+  const lesson = {
+    ...summary,
+    intro: 'Review the file.',
+    example: 'A practice entry.',
+    check: {
+      question: 'What did you compare?',
+      options: ['Charts', 'Entries'],
+    },
+    terminal: {
+      goal: 'Compare two entries.',
+      files: desktop.files,
+      steps: [],
+      verify: 'Which value changed?',
+      desktop,
+    },
+  };
   const browser = await puppeteer.launch();
   t.after(() => browser.close());
   const page = await browser.newPage();
@@ -148,18 +197,20 @@ test('Premium Wireshark opens the lesson capture and checks a finding without a 
     if (method === 'POST' && pathname.endsWith(endpoint + '/terminal-check')) {
       const body = JSON.parse(await req.fetchPostData());
       checks.push(body);
-      const correct = body.answer === '192.0.2.42';
+      const correct = body.answer === answer;
       return json({
         correct,
-        explanation: correct ? 'The reply confirms it.' : 'Review Answers.',
+        explanation: correct
+          ? 'The second entry confirms it.'
+          : 'Check the second entry.',
       });
     }
     if (method === 'POST' && pathname.endsWith(endpoint + '/check')) {
       const body = JSON.parse(await req.fetchPostData());
       quizzes.push(body);
       return json({
-        correct: body.answer === 1 && body.finding === '192.0.2.42',
-        explanation: 'The saved file contains packets.',
+        correct: body.answer === 1 && body.finding === answer,
+        explanation: 'The saved file contains two entries.',
       });
     }
     if (!pathname.endsWith('/api/v1/sessions')) return req.abort();
@@ -185,12 +236,23 @@ test('Premium Wireshark opens the lesson capture and checks a finding without a 
 
   const button = (name) => '::-p-aria([role="button"][name="' + name + '"])';
   await page.goto(new URL('/learn/lessons/' + lesson.id, base).href);
-  await page.waitForSelector(button('Open Wireshark'), { visible: true });
-  assert.ok(await page.$('::-p-aria([role="heading"][name="Wireshark lab"])'));
+  await page.waitForSelector(button('Open ' + label), { visible: true });
+  assert.ok(
+    await page.$('::-p-aria([role="heading"][name="' + label + ' lab"])'),
+  );
+  const lessonText = await page.$eval('main', (el) => el.innerText);
+  assert.ok(
+    lessonText.includes('Verify your finding in the ' + label + ' lab first.'),
+  );
+  if (!filter)
+    assert.doesNotMatch(
+      lessonText,
+      /wireshark|packet example|read the response/i,
+    );
   assert.equal(await page.$(button('Open terminal')), null);
   assert.equal(await page.$('main input[name="answer"]'), null);
   assert.deepEqual(launches, []);
-  await page.click(button('Open Wireshark'));
+  await page.click(button('Open ' + label));
   await page.waitForSelector(
     '[aria-label="Interactive Linux desktop"] canvas',
     {
@@ -202,25 +264,36 @@ test('Premium Wireshark opens the lesson capture and checks a finding without a 
   );
   assert.equal(await page.$('[role="dialog"] .xterm'), null);
   const guide = await page.$eval('#lab-guide', (el) => el.innerText);
-  assert.match(guide, /helpdesk\.pcap/);
-  assert.match(guide, /display filters/i);
-  for (const { title, filter, note } of desktop.steps) {
+  assert.ok(guide.includes(file));
+  assert.doesNotMatch(guide, /Optional terminal commands|unexpected-filter/);
+  for (const { title, note } of desktop.steps) {
     assert.ok(guide.includes(title), title);
-    if (filter) assert.ok(guide.includes(filter), filter);
     assert.ok(guide.includes(note), note);
   }
   assert.ok(guide.includes(lesson.terminal.verify));
-  const fill = 'button[aria-label="Fill filter for step 1"]:enabled';
-  await page.waitForSelector(fill, { visible: true });
-  await page.click(fill);
-  await page.waitForFunction(() => window.keyDowns.length > 0);
-  // Select the previous filter and fill the new one, leaving Enter to the learner.
-  assert.deepEqual(await page.evaluate(() => window.keyDowns), [
-    0xffe3,
-    0x2f,
-    0x61,
-    ...Array.from(desktop.steps[0].filter, (c) => c.charCodeAt(0)),
-  ]);
+  assert.equal(
+    await page.$eval('#terminal-answer', (input) => input.placeholder),
+    placeholder,
+  );
+  if (filter) {
+    assert.match(guide, /display filters/i);
+    assert.ok(guide.includes(filter));
+    const fill = 'button[aria-label="Fill filter for step 1"]:enabled';
+    await page.waitForSelector(fill, { visible: true });
+    await page.click(fill);
+    await page.waitForFunction(() => window.keyDowns.length > 0);
+    // Focus and replace the filter, leaving Enter to the learner.
+    assert.deepEqual(await page.evaluate(() => window.keyDowns), [
+      0xffe3,
+      0x2f,
+      0x61,
+      ...Array.from(filter, (c) => c.charCodeAt(0)),
+    ]);
+  } else {
+    assert.doesNotMatch(guide, /display filters|Wireshark|Fill filter/i);
+    assert.match(guide, tool === 'exiftool' ? /ExifTool/ : /Browse Data/);
+    assert.deepEqual(await page.evaluate(() => window.keyDowns), []);
+  }
   const submit = '[role="dialog"] form button[type="submit"]:enabled';
   const feedback = (text) =>
     page.waitForFunction(
@@ -229,16 +302,16 @@ test('Premium Wireshark opens the lesson capture and checks a finding without a 
       {},
       text,
     );
-  await page.type('#terminal-answer', '192.0.2.7');
+  await page.type('#terminal-answer', 'incorrect');
   await page.click(submit);
-  await feedback('Review Answers.');
+  await feedback('Check the second entry.');
   assert.equal(await page.$(button('Continue to knowledge check')), null);
   assert.equal(await page.$('main input[name="answer"]'), null);
   await page.$eval('#terminal-answer', (input) => input.select());
-  await page.keyboard.type('192.0.2.42');
+  await page.keyboard.type(answer);
   await page.click(submit);
-  await feedback('The reply confirms it.');
-  assert.deepEqual(checks, [{ answer: '192.0.2.7' }, { answer: '192.0.2.42' }]);
+  await feedback('The second entry confirms it.');
+  assert.deepEqual(checks, [{ answer: 'incorrect' }, { answer }]);
   // Only the server chooses the viewer, capture, and initial files.
   assert.deepEqual(launches, [{ challengeId: desktop.workspaceId }]);
   assert.deepEqual(quizzes, []);
@@ -249,5 +322,5 @@ test('Premium Wireshark opens the lesson capture and checks a finding without a 
   await page.waitForFunction(() =>
     document.body.innerText.includes('Correct · progress saved'),
   );
-  assert.deepEqual(quizzes, [{ answer: 1, finding: '192.0.2.42' }]);
-});
+  assert.deepEqual(quizzes, [{ answer: 1, finding: answer }]);
+}
