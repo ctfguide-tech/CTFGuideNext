@@ -15,10 +15,11 @@ const googleCredential = `mock.${Buffer.from(JSON.stringify({ email: googleEmail
 const googleScript = `
   window.google = { accounts: { id: {
     initialize({ callback }) { this.callback = callback; },
-    renderButton(container, { width }) {
+    renderButton(container, { width, text, theme }) {
       const button = document.createElement('button');
       button.id = 'mock-google';
-      button.setAttribute('aria-label', 'Continue with Google');
+      button.textContent = text === 'continue_with' ? 'Continue with Google' : 'Sign in';
+      button.dataset.theme = theme;
       button.style.width = width + 'px';
       button.style.height = '40px';
       button.onclick = () => this.callback({ credential: '${googleCredential}' });
@@ -96,25 +97,27 @@ async function checkGoogleButton(page) {
   const result = await page.$eval('[data-google-button]', (surface, submitSelector) => {
     const { width, height } = surface.getBoundingClientRect();
     const primary = document.querySelector(submitSelector).getBoundingClientRect();
-    const icon = surface.querySelector('svg[aria-hidden="true"]');
+    const google = surface.querySelector('#mock-google');
     const controls = surface.querySelectorAll('button, a[href], [role="button"], [tabindex="0"]');
     return {
       label: surface.innerText.trim(),
-      iconVisible: icon?.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }),
+      theme: google.dataset.theme,
+      visible: google.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }),
       controls: [...controls].map((control) => control.id),
       size: [width, height],
       submitSize: [primary.width, primary.height],
     };
   }, submit);
   assert.equal(result.label, 'Continue with Google');
-  assert.ok(result.iconVisible, 'Google logo must be visible');
+  assert.equal(result.theme, 'filled_black');
+  assert.ok(result.visible, 'Hidden Google controls can be blocked by popup protection');
   assert.deepEqual(result.controls, ['mock-google']);
   assert.deepEqual(result.size, result.submitSize, 'Google and submit buttons should match');
 }
 
 for (const viewport of [{ width: 360, height: 800 }, { width: 1440, height: 900 }]) {
   test(`email and Google sign-in and registration at ${viewport.width}px`, async (t) => {
-    const browser = await puppeteer.launch();
+    const browser = await puppeteer.launch({ ignoreDefaultArgs: ['--disable-popup-blocking'] });
     t.after(() => browser.close());
     const page = await browser.newPage();
     await page.setViewport(viewport);

@@ -243,26 +243,25 @@
   display: flow-root;
 }
 
+/* Keep Google's popup trigger fully visible so browsers allow the click. */
 .googleButton {
   position: relative;
   overflow: hidden;
-  background: #1b1f28;
-  box-shadow: inset 0 0 0 1px #3d4452;
+  background: #202124;
 }
 
-.googleButton > span {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
+.googleButton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 1px solid #3d4452;
+  border-radius: inherit;
+  pointer-events: none;
+  transition: border-color 150ms;
 }
 
-.googleButton:hover {
-  background: #252b36;
-  box-shadow: inset 0 0 0 1px #586274;
-}
-
-.googleButton:active {
-  background: #151820;
+.googleButton:hover::after {
+  border-color: #69758a;
 }
 
 .googleButton:focus-within {
@@ -272,15 +271,6 @@
 
 .google[inert] .googleButton {
   opacity: 0.65;
-}
-
-/* Match Google's 40px interactive control to the full 49px button surface. */
-.googleControl {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  transform: scaleY(1.225);
-  transform-origin: top;
 }
 
 .column > footer {
