@@ -75,6 +75,23 @@ for (const viewport of [
       );
     }
 
+    const logos = await page.$$eval(
+      'ul[aria-label="Schools and universities"] img',
+      async (images) =>
+        Promise.all(
+          images.map(async (image) => {
+            await image.decode();
+            const { left, right } = image.getBoundingClientRect();
+            return (
+              image.naturalWidth > 0 &&
+              left >= 0 &&
+              right <= innerWidth &&
+              getComputedStyle(image).filter.includes('invert(')
+            );
+          }),
+        ),
+    );
+    assert.deepEqual(logos, [true, true, true, true]);
     const tabs = await page.$$('[role="tab"]');
     assert.equal(tabs.length, 3);
     await checkDemo(page, '/aigrader.mp4');

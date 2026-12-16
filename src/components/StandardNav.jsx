@@ -1,187 +1,162 @@
-import { useCallback, useContext, useRef, useState } from 'react';
+import { useContext, useState } from 'react';
 import { Disclosure } from '@headlessui/react';
-import { Bars3Icon, XMarkIcon } from '@heroicons/react/24/outline';
+import { Menu, Search, Trophy, X } from 'lucide-react';
 import { Logo } from '@/components/Logo';
 import Link from 'next/link';
 import { clearAuthSession } from '@/utils/request';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faSearch } from '@fortawesome/free-solid-svg-icons';
 import { useRouter } from 'next/router';
 import SearchModal from './nav/SearchModal';
 import { Context } from '@/context';
 import NotificationsModal from './nav/NotificationsModal';
 import { useNavUserData } from '@/components/extracted/shard-06/useNavUserData';
 import { NavDesktopActions } from '@/components/extracted/shard-06/NavDesktopActions';
-import { NavOverflowPopover } from '@/components/extracted/shard-06/NavOverflowPopover';
 import { NavMobileMenu } from '@/components/extracted/shard-06/NavMobileMenu';
 
-export function StandardNav({
-  guestAllowed,
-  alignCenter = true,
-  animatedPoints,
-  isPointsAnimating: propIsPointsAnimating,
-}) {
-  const { role, points, profilePic, username: accountUsername } = useContext(Context);
-  const displayPoints = animatedPoints !== undefined ? animatedPoints : points;
-  const isPointsAnimating = propIsPointsAnimating !== undefined ? propIsPointsAnimating : false;
+const destinations = [
+  ['Learn', '/learn/modules', ['/learn']],
+  ['Practice', '/practice', ['/practice', '/challenges']],
+  ['Leaderboards', '/leaderboards', ['/leaderboards']],
+  ['Create', '/create', ['/create']],
+  ['Classrooms', '/groups', ['/groups', '/assignments']],
+];
 
+function Points({ value }) {
+  const points = Number.isFinite(value)
+    ? value.toLocaleString('en-US', { maximumFractionDigits: 2 })
+    : null;
+  return (
+    <Link
+      href="/leaderboards"
+      title="View leaderboards"
+      aria-label={
+        points ? points + ' points, view leaderboards' : 'View leaderboards'
+      }
+      className="inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-lg bg-blue-400/10 px-2.5 text-sm font-medium tabular-nums text-blue-300 hover:bg-blue-400/20"
+    >
+      <Trophy size={16} aria-hidden="true" />
+      <span aria-live="polite">
+        {points ?? '—'}
+        <span className="hidden sm:inline"> pts</span>
+      </span>
+    </Link>
+  );
+}
+
+export function StandardNav({ guestAllowed, alignCenter = true }) {
+  const { role, points, username, profilePic, loadingAccount } =
+    useContext(Context);
   const [showSearchModal, setShowSearchModal] = useState(false);
-  const [isPopoverOpen, setIsPopoverOpen] = useState(false);
   const [showAllNotifications, setShowAllNotifications] = useState(false);
-
+  const { notificationData } = useNavUserData({ guestAllowed, username });
   const router = useRouter();
-  const panelRef = useRef(null);
-
-  const closeModal = useCallback(() => {
-    setShowSearchModal(false);
-  }, []);
-
-  const { notificationData, username, pfp } = useNavUserData({
-    guestAllowed,
-    onCloseSearch: closeModal,
-  });
-
+  const links = destinations.map(([name, href, roots]) => ({
+    name,
+    href,
+    active: roots.some(
+      (root) =>
+        router.pathname === root || router.pathname.startsWith(root + '/'),
+    ),
+  }));
   async function logout() {
     await clearAuthSession();
-    router.push('/login');
+    window.location.assign('/login');
   }
-
-  const linkClass = (path) =>
-    `inline-flex items-center border-b-2 px-4 pt-1 text-md transition-colors ${
-      router.pathname === path
-        ? 'text-blue-500 border-blue-500'
-        : 'text-gray-300 hover:text-gray-50 border-transparent'
-    }`;
 
   return (
     <>
-      {isPopoverOpen && (
-        <button
-          type="button"
-          aria-label="Close navigation overlay"
-          className="fastanimate animate__animated animate__faster animate__fadeIn fixed inset-0 z-10 flex hidden items-center justify-center bg-black bg-opacity-70"
-          style={{
-            backdropFilter: 'blur(2px)',
-          }}
-          onClick={() => setShowSearchModal(false)}
-        >
-          <span>test</span>
-        </button>
-      )}
-
-      <Disclosure as="nav" className="holiday-lights border-b border-neutral-800 shadow">
+      <Disclosure
+        as="nav"
+        aria-label="Main"
+        className="holiday-lights relative z-30 shrink-0 border-b border-neutral-800"
+        style={{ fontFamily: 'var(--font-inter), sans-serif' }}
+      >
         {({ open }) => (
           <>
-            <div className={`px-2 ${alignCenter ? 'mx-auto' : ''}`}>
-              <div className="flex h-16 justify-between">
-                <div className="flex">
-                  <div className="-ml-2 mr-2 flex items-center lg:hidden">
-                    <Disclosure.Button className="hover-bg-neutral-900 inline-flex items-center justify-center rounded-md p-2 text-gray-400 transition-transform duration-300 hover:text-gray-300 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-blue-500">
-                      <span className="sr-only">Open main menu</span>
-                      {open ? (
-                        <XMarkIcon
-                          className={`block h-6 w-6 transition-opacity duration-300 ${
-                            open ? 'opacity-100' : 'opacity-0'
-                          }`}
-                          aria-hidden="true"
-                        />
-                      ) : (
-                        <Bars3Icon
-                          className={`block h-6 w-6 transition-opacity duration-300 ${
-                            open ? 'opacity-0' : 'opacity-100'
-                          }`}
-                          aria-hidden="true"
-                        />
-                      )}
-                    </Disclosure.Button>
-                  </div>
-                  <div className="flex flex-shrink-0 items-center">
-                    <Link href="/dashboard" aria-label="Dashboard">
-                      <Logo />
-                    </Link>
-                  </div>
-                  <div className="ml-3 hidden lg:flex xl:ml-6">
-                    <Link
-                      href="/learn/modules"
-                      className={`${linkClass('/learn/modules')} hidden lg:inline-flex`}
-                    >
-                      Learn
-                    </Link>
-                    <Link
-                      href="/practice"
-                      className={`${linkClass('/practice')} hidden lg:inline-flex`}
-                    >
-                      Practice
-                    </Link>
-                    <Link
-                      href="/leaderboards"
-                      className={`${linkClass('/leaderboards')} hidden lg:inline-flex`}
-                    >
-                      Leaderboards
-                    </Link>
-                    <Link
-                      href="/create"
-                      className={`${linkClass(
-                        '/create'
-                      )} hidden md:hidden lg:hidden xl:hidden 2xl:inline-flex`}
-                    >
-                      Create
-                    </Link>
-                    <Link
-                      href="/groups"
-                      className={`${linkClass(
-                        '/groups'
-                      )} hidden md:hidden lg:hidden xl:hidden 2xl:inline-flex`}
-                    >
-                      Classrooms
-                    </Link>
-
-                    <NavOverflowPopover />
-
-                    <div className="ml-2 flex items-center xl:ml-4">
-                      <button
-                        type="button"
-                        aria-label="Search for anything"
-                        className="inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-lg bg-neutral-800 px-3 text-sm text-neutral-400 hover:text-neutral-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500 xl:px-5 2xl:px-8"
-                        onClick={() => setShowSearchModal(true)}
-                      >
-                        <FontAwesomeIcon icon={faSearch} className="h-3.5 w-3.5" />
-                        <span className="hidden xl:inline">Search for anything</span>
-                      </button>
-                    </div>
-                  </div>
-                </div>
+            <div
+              className={`flex h-16 items-center gap-2 px-3 lg:gap-4 xl:gap-7 xl:px-6 ${alignCenter ? 'mx-auto max-w-[1600px]' : ''}`}
+            >
+              <Disclosure.Button className="inline-flex h-10 w-9 shrink-0 items-center justify-center rounded-lg text-neutral-200 hover:bg-neutral-800 lg:hidden">
+                <span className="sr-only">
+                  {open ? 'Close main menu' : 'Open main menu'}
+                </span>
+                {open ? (
+                  <X size={23} aria-hidden />
+                ) : (
+                  <Menu size={23} aria-hidden />
+                )}
+              </Disclosure.Button>
+              <Link
+                href="/dashboard"
+                aria-label="Dashboard"
+                className="shrink-0 max-[370px]:[&>div>span:last-child]:hidden"
+              >
+                <Logo />
+              </Link>
+              <div className="hidden h-full items-stretch gap-4 lg:flex xl:gap-6">
+                {links.map(({ name, href, active }) => (
+                  <Link
+                    key={href}
+                    href={href}
+                    aria-current={active ? 'page' : undefined}
+                    className={`inline-flex items-center border-b-2 pt-0.5 text-sm font-medium ${active ? 'border-blue-400 text-blue-300' : 'border-transparent text-neutral-300 hover:text-white'}`}
+                  >
+                    {name}
+                  </Link>
+                ))}
+              </div>
+              <div className="ml-auto flex min-w-0 items-center gap-2 xl:gap-3">
+                <button
+                  type="button"
+                  aria-label="Search for anything"
+                  className="inline-flex h-9 min-w-9 shrink-0 items-center justify-center gap-2 rounded-lg text-neutral-300 hover:bg-neutral-800 hover:text-white xl:bg-neutral-800 xl:px-3 xl:text-sm 2xl:w-52 2xl:justify-start"
+                  onClick={() => setShowSearchModal(true)}
+                >
+                  <Search size={18} aria-hidden />
+                  <span className="hidden xl:inline">
+                    Search
+                    <span className="hidden 2xl:inline"> for anything</span>
+                  </span>
+                </button>
                 {!guestAllowed && (
-                  <NavDesktopActions
-                    role={role}
-                    displayPoints={displayPoints}
-                    isPointsAnimating={isPointsAnimating}
-                    notificationData={notificationData}
-                    username={accountUsername || username}
-                    pfp={profilePic || pfp}
-                    onOpenAllNotifications={() => setShowAllNotifications(true)}
-                    onOpenUserPopover={() => setIsPopoverOpen(true)}
-                    onClosePopover={() => setIsPopoverOpen(false)}
-                    onLogout={logout}
-                  />
+                  <>
+                    <Points
+                      value={loadingAccount || !username ? null : points}
+                    />
+                    <NavDesktopActions
+                      role={role}
+                      notificationData={notificationData}
+                      username={username}
+                      pfp={
+                        profilePic ||
+                        (username &&
+                          'https://robohash.org/' +
+                            encodeURIComponent(username) +
+                            '.png?set=set1&size=150x150')
+                      }
+                      onOpenAllNotifications={() =>
+                        setShowAllNotifications(true)
+                      }
+                      onLogout={logout}
+                    />
+                  </>
                 )}
               </div>
             </div>
-
             <NavMobileMenu
-              open={open}
-              panelRef={panelRef}
+              links={links}
               username={username}
               guestAllowed={guestAllowed}
               role={role}
               onLogout={logout}
-              onOpenSearch={() => setShowSearchModal(true)}
+              onNotifications={() => setShowAllNotifications(true)}
             />
           </>
         )}
       </Disclosure>
-
-      <SearchModal showSearchModal={showSearchModal} setShowSearchModal={setShowSearchModal} />
+      <SearchModal
+        showSearchModal={showSearchModal}
+        setShowSearchModal={setShowSearchModal}
+      />
       <NotificationsModal
         open={showAllNotifications}
         setOpen={setShowAllNotifications}

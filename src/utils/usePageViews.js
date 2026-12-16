@@ -18,7 +18,7 @@ const groups = {
     '/groups', '/groups/create', '/groups/[group]/home', '/groups/[group]/settings',
     '/groups/[group]/gradebook', '/groups/[group]/student-gradebook',
     '/groups/[group]/view-all-announcements', '/groups/[group]/view-all-members',
-    '/groups/[group]/view-all-assignments', '/groups/[group]/edit-assignment/[id]',
+    '/groups/[group]/new-assignment', '/groups/[group]/view-all-assignments', '/groups/[group]/edit-assignment/[id]',
     '/groups/admin/class', '/groups/admin/create', '/groups/admin/home',
   ],
   assignments: ['/assignments/[code]/submissions/[id]', '/assignments/student/[code]', '/assignments/teacher/[code]'],

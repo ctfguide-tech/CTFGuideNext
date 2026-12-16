@@ -1,145 +1,51 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import request from '@/utils/request';
 import timeTracker from '@/utils/timeTracker';
 
-const DEFAULT_NOTIFICATION = {
-  id: 'default-empty-notification',
-  image:
-    'https://cutshort-data.s3.amazonaws.com/cloudfront/public/companies/5809d1d8af3059ed5b346ed1/logo-1615367026425-logo-v6.png',
-  message: 'You have no notifications.',
-  detailPage: '/events',
-  receivedTime: '',
-};
-
-function formatNotificationAgo(createdAtValue) {
-  const currentDate = new Date();
-  const createdAt = new Date(createdAtValue);
-  const timedelta = currentDate - createdAt;
-
-  let seconds = Math.floor(timedelta / 1000);
-  let minutes = Math.floor(seconds / 60);
-  seconds %= 60;
-  let hours = Math.floor(minutes / 60);
-  minutes %= 60;
-  const days = Math.floor(hours / 24);
-  hours %= 24;
-
-  if (days) return `${days} days`;
-  if (hours) return `${hours} hours`;
-  if (minutes) return `${minutes} minutes`;
-  return `${seconds} seconds`;
+function formatNotificationAgo(value) {
+  const age = (Date.now() - new Date(value).getTime()) / 1000;
+  if (!Number.isFinite(age)) return '';
+  const date = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
+  for (const [unit, size] of [
+    ['day', 86400],
+    ['hour', 3600],
+    ['minute', 60],
+  ]) {
+    if (age >= size) return date.format(-Math.floor(age / size), unit);
+  }
+  return 'Just now';
 }
 
-export function useNavUserData({ guestAllowed, onCloseSearch }) {
-  const [notificationData, setNotificationData] = useState([DEFAULT_NOTIFICATION]);
-  const [username, setUsername] = useState(null);
-  const [pfp, setPfp] = useState(null);
-  const timeTrackerInitialized = useRef(false);
-
+export function useNavUserData({ guestAllowed, username }) {
+  const [notificationData, setNotifications] = useState([]);
   useEffect(() => {
-    const handleKeyDown = (event) => {
-      if (event.key === 'Escape' || event.keyCode === 27) {
-        onCloseSearch();
+    if (guestAllowed || !username) return;
+    const controller = new AbortController();
+    request(
+      process.env.NEXT_PUBLIC_API_URL + '/account/notifications',
+      'GET',
+      null,
+      { signal: controller.signal },
+    ).then((items) => {
+      if (!controller.signal.aborted && Array.isArray(items)) {
+        setNotifications(
+          items.map((item) => ({
+            ...item,
+            receivedTime: formatNotificationAgo(item.createdAt),
+          })),
+        );
       }
+    });
+    timeTracker.startTracking();
+    const sync = () => {
+      if (document.hidden) timeTracker.syncWithServer();
     };
-
-    document.addEventListener('keydown', handleKeyDown);
+    document.addEventListener('visibilitychange', sync);
     return () => {
-      document.removeEventListener('keydown', handleKeyDown);
+      controller.abort();
+      document.removeEventListener('visibilitychange', sync);
+      timeTracker.stopTracking();
     };
-  }, [onCloseSearch]);
-
-  useEffect(() => {
-    if (!username) {
-      return;
-    }
-
-    let cancelled = false;
-    const cachedPfp = localStorage.getItem('pfp');
-    if (cachedPfp) {
-      setPfp(cachedPfp);
-    }
-
-    const fetchData = async () => {
-      try {
-        const endPoint = `${process.env.NEXT_PUBLIC_API_URL}/users/${username}/pfp`;
-        const result = await request(endPoint, 'GET', null);
-        if (cancelled) {
-          return;
-        }
-        if (result) {
-          setPfp(result);
-        } else {
-          setPfp(`https://robohash.org/${username}.png?set=set1&size=150x150`);
-        }
-      } catch {
-        console.log('failed to get profile picture');
-      }
-    };
-
-    fetchData();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [username]);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    const fetchNotification = async () => {
-      const endPoint = `${process.env.NEXT_PUBLIC_API_URL}/account/notifications`;
-      const result = await request(endPoint, 'GET', null);
-      if (cancelled || !result || !result.length) {
-        return;
-      }
-
-      setNotificationData(
-        result.map((item) => ({
-          id: item.id || `${item.message}-${item.createdAt}`,
-          message: item.message,
-          receivedTime: `${formatNotificationAgo(item.createdAt)} ago`,
-          detailPage: '/events',
-          image:
-            'https://cutshort-data.s3.amazonaws.com/cloudfront/public/companies/5809d1d8af3059ed5b346ed1/logo-1615367026425-logo-v6.png',
-        }))
-      );
-    };
-
-    setUsername(localStorage.getItem('username') || null);
-    fetchNotification();
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!timeTrackerInitialized.current && !guestAllowed) {
-      timeTracker.startTracking();
-      timeTrackerInitialized.current = true;
-
-      return () => {
-        timeTracker.stopTracking();
-      };
-    }
-    return undefined;
-  }, [guestAllowed]);
-
-  useEffect(() => {
-    const handleVisibilityChange = () => {
-      if (document.hidden) {
-        timeTracker.syncWithServer();
-      }
-    };
-
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-
-    return () => {
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
-      timeTracker.syncWithServer();
-    };
-  }, []);
-
-  return { notificationData, username, pfp };
+  }, [guestAllowed, username]);
+  return { notificationData };
 }

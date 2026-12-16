@@ -1,165 +1,135 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/router';
-import request, { fetchJson, getCookie, hydrateAuthSession } from '@/utils/request';
-
-const baseUrl = process.env.NEXT_PUBLIC_API_URL;
-
-function convertTimestampToSeconds(timestamp) {
-  if (!timestamp || typeof timestamp !== 'string') return 0;
-  const [min = '0', sec = '0'] = timestamp.split(':');
-  return (parseInt(min, 10) || 0) * 60 + (parseInt(sec, 10) || 0);
-}
-
-function calculateAdjustedGrade(dataBody) {
-  const raw = dataBody.isLate
-    ? dataBody.grade - dataBody.assignment.latePenalty
-    : dataBody.grade;
-  return Math.round(raw * 100) / 100;
-}
-
-async function fetchKanaEvents(uid, assignmentId, signal) {
-  const jwt = (await hydrateAuthSession()) || getCookie();
-  if (!jwt) return null;
-  const jsonUrl = `${process.env.NEXT_PUBLIC_TERM_URL}get/json?jwtToken=${jwt}&assignmentID=${assignmentId}&uid=${uid}`;
-  const res = await fetchJson(jsonUrl, {
-    method: 'GET',
-    credentials: 'omit',
-    signal,
-  });
-  if (!res.ok || !Array.isArray(res.data?.events)) return null;
-  return res.data.events.map((event) => ({
-    ...event,
-    seconds: convertTimestampToSeconds(event.timestamp),
-  }));
-}
-
-async function createAsciinemaPlayer(container, uid, assignmentId) {
-  if (!container) return null;
-  const AsciinemaPlayer = await import('asciinema-player');
-  container.innerHTML = '';
-  const logUrl = `${process.env.NEXT_PUBLIC_TERM_URL}/files/get/log?jwtToken=&uid=${uid}&assignmentID=${assignmentId}`;
-  return AsciinemaPlayer.create(logUrl, container, {
-    fit: false,
-    terminalFontSize: 30,
-  });
-}
+import { api } from '@/components/groups/ClassroomLayout';
+import { hydrateAuthSession } from '@/utils/request';
 
 export function useSubmissionViewer() {
-  const router = useRouter();
-  const demoContainerRef = useRef(null);
-  const playerRef = useRef(null);
-
-  const [assignment, setAssignment] = useState(null);
-  const [submission, setSubmission] = useState(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [kanaLog, setKanaLog] = useState([]);
-  const [role, setRole] = useState(null);
-  const [submissions, setSubmissions] = useState([]);
-  const [accessDenied, setAccessDenied] = useState(false);
-
-  const seekToTime = useCallback((seconds) => {
-    playerRef.current?.seek(seconds)?.catch((err) => console.log(err));
-  }, []);
-
+  const {
+    query: { code, id },
+  } = useRouter();
+  const [result, setResult] = useState(null);
+  const [revision, setRevision] = useState(0);
   useEffect(() => {
-    if (!router.isReady) return undefined;
-    let cancelled = false;
+    if (!code || !id) return;
     const controller = new AbortController();
-    const reqOpts = { signal: controller.signal };
-
-    const code = router.query.code;
-    const submissionId = router.query.id;
-    const routeRole = router.query.key === 't' ? 'teacher' : 'student';
-
-    const loadSubmissionAndAssignment = async () => {
-      try {
-        const [subRes, assignRes] = await Promise.all([
-          submissionId
-            ? request(`${baseUrl}/submission/submission/${submissionId}`, 'GET', null, reqOpts)
-            : null,
-          code
-            ? request(`${baseUrl}/classroom-assignments/fetch-assignment-${routeRole}/${code}`, 'GET', null, reqOpts)
-            : null,
-        ]);
-        if (cancelled) return;
-
-        if (subRes?.success && subRes.body) {
-          const body = { ...subRes.body, grade: calculateAdjustedGrade(subRes.body) };
-          setAssignment(body.assignment);
-          setSubmission(body);
-
-          const [nextPlayer, events] = await Promise.all([
-            createAsciinemaPlayer(demoContainerRef.current, body.user.uid, body.assignment.id),
-            fetchKanaEvents(body.user.uid, body.assignment.id, controller.signal),
-          ]);
-          if (cancelled) {
-            nextPlayer?.dispose?.();
-            return;
-          }
-          playerRef.current?.dispose?.();
-          playerRef.current = nextPlayer;
-          if (events) {
-            setKanaLog(events);
-          }
-        }
-
-        if (assignRes?.success && assignRes.body) {
-          const authRes = await request(
-            `${baseUrl}/classroom/inClass/${assignRes.body.classroom.id}`,
-            'GET',
-            null,
-            reqOpts
-          );
-          if (cancelled) return;
-
-          const isTeacher = Boolean(authRes?.body?.isTeacher);
-          const isAuthorized = isTeacher || Boolean(authRes?.body?.isStudent);
-          setRole(isTeacher ? 't' : '');
-
-          if (!isAuthorized) {
-            setAccessDenied(true);
-            setIsLoading(false);
-            return;
-          }
-
-          setAssignment((prev) => prev || assignRes.body);
-          const subsRes = await request(
-            `${baseUrl}/submission/getSubmissionsForTeachers/${assignRes.body.classroom.id}/${assignRes.body.id}`,
-            'GET',
-            null,
-            reqOpts
-          );
-          if (cancelled) return;
-
-          if (subsRes?.success) {
-            setSubmissions(subsRes.body || []);
-            setIsLoading(false);
-          }
-        }
-      } catch (err) {
-        if (!cancelled) console.log(err);
-      }
-    };
-
-    loadSubmissionAndAssignment();
-
-    return () => {
-      cancelled = true;
-      controller.abort();
-      playerRef.current?.dispose?.();
-      playerRef.current = null;
-    };
-  }, [router.isReady, router.query.code, router.query.id, router.query.key]);
-
+    const { signal } = controller;
+    // The member endpoint works for both roles. Never trust the URL's role hint.
+    Promise.all([
+      api(
+        '/submission/submission/' + encodeURIComponent(id),
+        'GET',
+        null,
+        signal,
+      ),
+      api(
+        '/classroom-assignments/fetch-assignment-student/' +
+          encodeURIComponent(code),
+        'GET',
+        null,
+        signal,
+      ),
+    ]).then(([sub, assignment]) => {
+      if (signal.aborted) return;
+      const valid =
+        sub?.success &&
+        assignment?.success &&
+        sub.body?.assignmentId === assignment.body?.id;
+      setResult({
+        code,
+        id,
+        revision,
+        submission: valid ? sub.body : null,
+        assignment: valid ? assignment.body : null,
+        isTeacher: valid && assignment.isTeacher,
+      });
+    });
+    return () => controller.abort();
+  }, [code, id, revision]);
+  const ready =
+    result?.code === code && result?.id === id && result?.revision === revision;
   return {
-    demoContainerRef,
-    assignment,
-    submission,
-    isLoading,
-    kanaLog,
-    role,
-    submissions,
-    accessDenied,
-    seekToTime,
+    ...(ready ? result : {}),
+    loading: !ready,
+    retry: () => setRevision((value) => value + 1),
+  };
+}
+
+// Older submissions can have a recording on the separate terminal service.
+// Load it on demand and keep the assignment usable if the recording is gone.
+export function useRecording(submission) {
+  const container = useRef(null);
+  const player = useRef(null);
+  const [attempt, setAttempt] = useState(0);
+  const [state, setState] = useState('idle');
+  const [events, setEvents] = useState([]);
+  useEffect(() => {
+    if (!attempt) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    let source;
+    const timeout = setTimeout(() => controller.abort(), 12000);
+    let disposed = false;
+    async function load() {
+      setState('loading');
+      setEvents([]);
+      const base = process.env.NEXT_PUBLIC_TERM_URL;
+      const token = await hydrateAuthSession();
+      if (!base || !token) throw Error();
+      const params = new URLSearchParams({
+        uid: submission.user.uid,
+        assignmentID: submission.assignmentId,
+      });
+      function get(path) {
+        const url = new URL(path, base.endsWith('/') ? base : base + '/');
+        return fetch(url + '?' + params, {
+          headers: { Authorization: 'Bearer ' + token },
+          credentials: 'omit',
+          redirect: 'error',
+          signal,
+        });
+      }
+      const response = await get('files/get/log');
+      if (!response.ok) throw Error();
+      const cast = await response.text();
+      if (!JSON.parse(cast.split('\n', 1)[0]).version) throw Error();
+      const { create } = await import('asciinema-player');
+      if (disposed) return;
+      source = URL.createObjectURL(new Blob([cast], { type: 'text/plain' }));
+      player.current = create(source, container.current, { fit: 'width' });
+      setState('ready');
+      const info = await get('get/json')
+        .then((res) => (res.ok ? res.json() : null))
+        .catch(() => null);
+      if (!disposed && Array.isArray(info?.events)) {
+        setEvents(
+          info.events.map((event) => ({
+            ...event,
+            seconds: String(event.timestamp)
+              .split(':')
+              .reduce((total, n) => total * 60 + (Number(n) || 0), 0),
+          })),
+        );
+      }
+    }
+    load()
+      .catch(() => {
+        if (!disposed) setState('error');
+      })
+      .finally(() => clearTimeout(timeout));
+    return () => {
+      disposed = true;
+      clearTimeout(timeout);
+      controller.abort();
+      player.current?.dispose?.();
+      player.current = null;
+      if (source) URL.revokeObjectURL(source);
+    };
+  }, [attempt, submission]);
+  return {
+    container,
+    state,
+    events,
+    load: () => setAttempt((n) => n + 1),
+    seek: (seconds) => player.current?.seek(seconds),
   };
 }

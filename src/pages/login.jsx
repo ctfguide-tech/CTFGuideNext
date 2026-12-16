@@ -1,4 +1,3 @@
-import Head from 'next/head';
 import Link from 'next/link';
 import router from 'next/router';
 import { useContext, useState } from 'react';
@@ -75,14 +74,11 @@ export default function Login() {
 
   if (onboarding) {
     return (
-      <>
-        <Head>
-          <title>Get started | CTFGuide</title>
-        </Head>
-        <main className="min-h-screen">
-          <OnboardingFlow {...onboarding} accountType="GOOGLE" password="" />
-        </main>
-      </>
+      <OnboardingFlow
+        {...onboarding}
+        accountType="GOOGLE"
+        onChangeAccount={() => setOnboarding(null)}
+      />
     );
   }
 

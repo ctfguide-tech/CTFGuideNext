@@ -1,133 +1,56 @@
 import { useState } from 'react';
-import {
-  getDefaultConfig,
-  parseImportedProject,
-  parseInitialPages,
-  parseLoadedComponents,
-} from './StudioEditorConstants';
+import { blankModule, newBlock } from './StudioEditorConstants';
 
-export function useStudioDocumentState(initialLesson) {
-  const [pages, setPages] = useState(() => parseInitialPages(initialLesson));
-  const [currentPageId, setCurrentPageId] = useState(() => pages[0]?.id || null);
+function move(items, from, to) {
+  if (from === to || to < 0 || to >= items.length || !items[from]) return items;
+  const copy = [...items];
+  copy.splice(to, 0, ...copy.splice(from, 1));
+  return copy;
+}
 
-  const currentPage = pages.find((p) => p.id === currentPageId) || pages[0];
-  const currentComponents = currentPage?.components || [];
+export function useStudioDocumentState(initial) {
+  const [document, setDocument] = useState(initial || blankModule);
+  const [selected, selectPage] = useState(document.pages[0].id);
+  const { pages } = document;
+  const index = pages.findIndex(page => page.id === selected);
+  const active = pages[index];
 
-  const addComponent = (type) => {
-    const newComponent = {
-      id: Date.now(),
-      type,
-      content: '',
-      config: getDefaultConfig(type),
-    };
-    setPages((prev) =>
-      prev.map((page) =>
-        page.id === currentPageId
-          ? { ...page, components: [...page.components, newComponent] }
-          : page
-      )
-    );
-  };
+  function change(fields) {
+    setDocument(previous => ({ ...previous, ...fields }));
+  }
 
-  const updateComponent = (id, updates) => {
-    setPages((prev) =>
-      prev.map((page) =>
-        page.id === currentPageId
-          ? {
-              ...page,
-              components: page.components.map((comp) =>
-                comp.id === id ? { ...comp, ...updates } : comp
-              ),
-            }
-          : page
-      )
-    );
-  };
+  function updatePage(fields) {
+    change({ pages: pages.map(page => page === active ? { ...page, ...fields } : page) });
+  }
 
-  const deleteComponent = (id) => {
-    setPages((prev) =>
-      prev.map((page) => ({
-        ...page,
-        components: page.components.filter((comp) => comp.id !== id),
-      }))
-    );
-  };
+  function addPage() {
+    const page = { id: crypto.randomUUID(), title: 'Page ' + (pages.length + 1), components: [] };
+    change({ pages: [...pages, page] });
+    selectPage(page.id);
+  }
 
-  const reorderComponents = (result) => {
-    if (!result.destination) return;
-    const items = Array.from(currentComponents);
-    const [reorderedItem] = items.splice(result.source.index, 1);
-    items.splice(result.destination.index, 0, reorderedItem);
-    setPages((prev) =>
-      prev.map((page) =>
-        page.id === currentPageId ? { ...page, components: items } : page
-      )
-    );
-  };
+  function deletePage() {
+    if (pages.length === 1) return;
+    const remaining = pages.filter(page => page !== active);
+    change({ pages: remaining });
+    selectPage(remaining[Math.min(index, remaining.length - 1)].id);
+  }
 
-  const reorderPages = (result) => {
-    if (!result.destination) return;
-    const items = Array.from(pages);
-    const [reorderedItem] = items.splice(result.source.index, 1);
-    items.splice(result.destination.index, 0, reorderedItem);
-    setPages(items);
-  };
+  function replaceDocument(imported) {
+    setDocument(imported);
+    selectPage(imported.pages[0].id);
+  }
 
-  const addPage = (title) => {
-    if (!title.trim()) return false;
-    const newPage = { id: Date.now(), title, components: [] };
-    setPages((prev) => [...prev, newPage]);
-    setCurrentPageId(newPage.id);
-    return true;
-  };
-
-  const deletePage = (pageId) => {
-    if (pages.length <= 1) return;
-    const remaining = pages.filter((p) => p.id !== pageId);
-    setPages(remaining);
-    if (currentPageId === pageId) {
-      setCurrentPageId(remaining[0].id);
-    }
-  };
-
-  const renamePage = (pageId, title) => {
-    const trimmed = title.trim();
-    if (!trimmed) return false;
-    setPages((prev) =>
-      prev.map((page) => (page.id === pageId ? { ...page, title: trimmed } : page))
-    );
-    return true;
-  };
-
-  const loadComponentsFromJson = (rawJson) => {
-    const parsed = parseLoadedComponents(rawJson);
-    setPages((prev) =>
-      prev.map((page) =>
-        page.id === currentPageId ? { ...page, components: parsed } : page
-      )
-    );
-  };
-
-  const importProjectFromJson = (rawJson) => {
-    const imported = parseImportedProject(rawJson);
-    setPages(imported);
-    setCurrentPageId(imported[0]?.id || null);
-  };
-
+  const blocks = active.components;
   return {
-    pages,
-    currentPageId,
-    currentComponents,
-    setCurrentPageId,
-    addComponent,
-    updateComponent,
-    deleteComponent,
-    reorderComponents,
-    reorderPages,
-    addPage,
-    deletePage,
-    renamePage,
-    loadComponentsFromJson,
-    importProjectFromJson,
+    document, change, replaceDocument, active, index, pages, selectPage, addPage, deletePage,
+    renamePage: title => updatePage({ title }),
+    movePage: (from, to) => change({ pages: move(pages, from, to) }),
+    addBlock: type => updatePage({ components: [...blocks, newBlock(type)] }),
+    changeBlock: (id, fields) => updatePage({
+      components: blocks.map(block => block.id === id ? { ...block, ...fields } : block),
+    }),
+    deleteBlock: id => updatePage({ components: blocks.filter(block => block.id !== id) }),
+    moveBlock: (from, to) => updatePage({ components: move(blocks, from, to) }),
   };
 }

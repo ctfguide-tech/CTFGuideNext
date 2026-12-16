@@ -1,118 +1,87 @@
-import { useCallback, useRef, useState } from 'react';
-import request from '../../../utils/request';
+import { useEffect, useRef, useState } from 'react';
+import { studioApi } from '@/components/create/studioApi';
 
-export function useStudioApiActions({
-  initialLesson,
-  pages,
-  username,
-  onLessonCreated,
-  onPublished,
-}) {
-  const [isSaving, setIsSaving] = useState(false);
-  const [isPublishing, setIsPublishing] = useState(false);
-  const [error, setError] = useState(null);
-  const [toast, setToast] = useState(null);
-  const savingRef = useRef(false);
-  const publishingRef = useRef(false);
-
-  const dismissToast = useCallback(() => setToast(null), []);
-  const clearError = useCallback(() => setError(null), []);
-
-  const handleSaveLesson = async () => {
-    if (savingRef.current || isSaving) return;
-    savingRef.current = true;
-    setIsSaving(true);
-    setError(null);
-    try {
-      const lessonData = {
-        title: initialLesson?.title || pages[0]?.title || 'Untitled Lesson',
-        description: initialLesson?.description || '',
-        content: JSON.stringify(
-          pages.map((page) => ({
-            id: page.id,
-            title: page.title,
-            components: page.components || [],
-          }))
-        ),
-        pages: pages.map((page, index) => ({
-          title: page.title,
-          content: JSON.stringify(page.components || []),
-          order: index,
-        })),
-      };
-
-      const endpoint = initialLesson?.id
-        ? `${process.env.NEXT_PUBLIC_API_URL}/lessons/${initialLesson.id}`
-        : `${process.env.NEXT_PUBLIC_API_URL}/lessons`;
-      const method = initialLesson?.id ? 'PUT' : 'POST';
-      const response = await request(endpoint, method, lessonData);
-
-      if (!response || response.error) {
-        throw new Error(response?.error || 'Failed to save lesson');
-      }
-
-      setToast({ message: 'Lesson saved successfully!', type: 'success' });
-      if (!initialLesson?.id && response.id) {
-        onLessonCreated?.(response);
-      }
-    } catch (err) {
-      console.error('Failed to save lesson:', err);
-      setError(err.message || 'Failed to save lesson. Please try again.');
-    } finally {
-      savingRef.current = false;
-      setIsSaving(false);
+function validationError(document, submitting) {
+  if (!document.title.trim()) return 'Enter a module title.';
+  for (const [index, page] of document.pages.entries()) {
+    if (!page.title.trim()) return 'Enter a title for page ' + (index + 1) + '.';
+    if (!submitting) continue;
+    if (!page.components.length || page.components.some(block => !block.content.trim())) {
+      return 'Add content to every block on page ' + (index + 1) + ' before submitting.';
     }
-  };
+    for (const block of page.components) {
+      if (block.type !== 'multiple-choice') continue;
+      const { options, correctAnswer } = block.config;
+      if (options.length < 2 || options.some(option => !option.trim()) || !options[correctAnswer]) {
+        return 'Add at least two choices and mark the correct answer on page ' + (index + 1) + '.';
+      }
+    }
+  }
+}
 
-  const handlePublishRequest = async () => {
-    if (publishingRef.current || isPublishing) return;
-    const lessonId = initialLesson?.id;
-    if (!lessonId) {
-      setToast({
-        message: 'Please save the lesson first before publishing',
-        type: 'error',
-      });
+export function useStudioApiActions({ lesson, document, onCreated }) {
+  const [id, setId] = useState(lesson?.id);
+  const [busy, setBusy] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+  const [error, setError] = useState('');
+  const [saved, setSaved] = useState(document);
+  const lock = useRef(false);
+  const dirty = document !== saved;
+
+  useEffect(() => { setError(''); }, [document]);
+
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = event => {
+      event.preventDefault();
+      event.returnValue = true;
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
+
+  async function save(submit = false) {
+    if (lock.current || submitted) return;
+    const invalid = validationError(document, submit);
+    if (invalid) {
+      setError(invalid);
       return;
     }
-
-    publishingRef.current = true;
-    setIsPublishing(true);
+    lock.current = true;
+    setBusy(true);
+    setError('');
+    let target = id;
+    let sending = false;
     try {
-      const lessonLink = `https://ctfguide.com/learn/${lessonId}`;
-      const response = await request(
-        `${process.env.NEXT_PUBLIC_API_URL}/lesson-publish-request`,
-        'POST',
-        {
-          lessonId,
-          title: initialLesson?.title || pages[0]?.title || 'Untitled Lesson',
-          authorName: username || 'Anonymous',
-          lessonLink,
+      if (!target || dirty) {
+        const { title, description, category, pages } = document;
+        const result = await studioApi(target ? '/lessons/' + target : '/lessons', {
+          method: target ? 'PUT' : 'POST',
+          data: { title: title.trim(), description, category, content: JSON.stringify(pages) },
+        });
+        if (!Number.isInteger(result?.id) || result.id < 1 || (target && target !== result.id)) {
+          throw new Error('Couldn’t confirm that the module was saved.');
         }
-      );
-
-      if (!response || response.error) {
-        throw new Error(response?.error || 'Failed to send publish request');
+        target = result.id;
+        setSaved(document);
+        if (!id) {
+          setId(target);
+          onCreated(target);
+        }
       }
-
-      onPublished?.();
-      setToast({ message: 'Publish request sent successfully!', type: 'success' });
+      if (submit) {
+        sending = true;
+        const review = await studioApi('/lessons/' + target + '/submit', { method: 'POST' });
+        if (review?.status !== 'PENDING_REVIEW') throw new Error('Couldn’t confirm submission.');
+        setSubmitted(true);
+      }
     } catch (err) {
-      console.error('Error sending publish request:', err);
-      setToast({ message: 'Failed to send publish request', type: 'error' });
+      setError((sending ? 'Draft saved. Review request failed. ' : '') + err.message);
     } finally {
-      publishingRef.current = false;
-      setIsPublishing(false);
+      lock.current = false;
+      setBusy(false);
     }
-  };
+  }
 
-  return {
-    isSaving,
-    isPublishing,
-    error,
-    toast,
-    dismissToast,
-    clearError,
-    handleSaveLesson,
-    handlePublishRequest,
-  };
+  return { id, busy, submitted, error, save, dirty };
 }

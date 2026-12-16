@@ -1,4 +1,4 @@
-import { useContext, useEffect, useState } from 'react';
+import { useContext, useState } from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
@@ -12,7 +12,6 @@ import {
   LockedContent,
   PublicNav,
   useAuthentication,
-  useCountingAnimation,
 } from '@/components/extracted/shard-01/useChallengeAuth';
 import { useChallengeData } from '@/components/extracted/shard-01/useChallengeData';
 import { ChallengeTerminalPane } from '@/components/extracted/shard-01/ChallengeTerminalPane';
@@ -107,15 +106,7 @@ export default function Challenge() {
   const [disqualifiedByAi, setDisqualifiedByAi] = useState(false);
   const [solveMessage, setSolveMessage] = useState('');
   const { isAuthenticated, authLoading } = useAuthentication();
-  const { points, setPoints } = useContext(Context);
-  const navbarPointsAnimation = useCountingAnimation(points, 1500);
-  const startPointsAnimation = navbarPointsAnimation.startAnimation;
-
-  useEffect(() => {
-    if (points > 0) {
-      startPointsAnimation(points);
-    }
-  }, [points, startPointsAnimation]);
+  const { setPoints } = useContext(Context);
 
   const [urlChallengeId, urlSelectedTab, urlWriteupId] = (router ?? {})?.query?.id ?? [
     undefined,
@@ -148,9 +139,7 @@ export default function Challenge() {
       setSolveMessage(typeof payload === 'object' && payload?.message ? payload.message : '');
       setIsPointsModalOpen(true);
       if (earned > 0) {
-        const newTotalPoints = points + earned;
-        setPoints(newTotalPoints);
-        startPointsAnimation(newTotalPoints);
+        setPoints(previous => Number(previous || 0) + Number(earned));
       }
     },
   });
@@ -200,11 +189,7 @@ export default function Challenge() {
       />
       <div className="flex flex-col text-white overflow-x-auto overflow-y-hidden min-h-0 h-screen md:min-w-[64rem]">
         {isAuthenticated ? (
-          <StandardNav
-            alignCenter={false}
-            animatedPoints={navbarPointsAnimation.count}
-            isPointsAnimating={navbarPointsAnimation.isAnimating}
-          />
+          <StandardNav alignCenter={false} />
         ) : (
           <PublicNav />
         )}

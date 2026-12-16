@@ -44,7 +44,7 @@ export default function NotificationsModal({ open, setOpen, notifications }) {
               leaveTo="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
               <Dialog.Panel className="relative transform overflow-hidden rounded-lg bg-neutral-900 px-4 pb-4 pt-5 text-left shadow-xl transition-[opacity,transform] sm:my-8 sm:w-full sm:max-w-2xl sm:p-6">
-                <div className="absolute right-0 top-0 hidden pr-4 pt-4 sm:block">
+                <div className="absolute right-0 top-0 pr-4 pt-4">
                   <button
                     type="button"
                     className="rounded-md text-gray-400 hover:text-gray-300 focus:outline-none"

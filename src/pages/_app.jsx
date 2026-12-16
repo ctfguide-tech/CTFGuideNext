@@ -37,7 +37,7 @@ export default function App({ Component, pageProps, router }) {
   const [role, setRole] = useState('');
   const [accountType, setAccountType] = useState('');
   const [profilePic, setProfilePic] = useState('');
-  const [points, setPoints] = useState(0);
+  const [points, setPoints] = useState(null);
   const [loadingAccount, setLoadingAccount] = useState(true);
   usePageViews(Boolean(username));
 

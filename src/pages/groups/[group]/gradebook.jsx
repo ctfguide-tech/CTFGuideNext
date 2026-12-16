@@ -1,234 +1,241 @@
-import Head from 'next/head';
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
-import { useRouter } from 'next/router';
-import LoadingBar from 'react-top-loading-bar';
-import { Tooltip } from 'react-tooltip';
-import { StandardNav } from '@/components/StandardNav';
-import { Footer } from '@/components/Footer';
-import CreateAssignment from '@/components/groups/assignments/createAssignment';
-import Loader from '@/components/Loader';
-import GradebookTable from '@/components/extracted/shard-07/GradebookTable';
-import request from '@/utils/request';
+import { useEffect, useState } from 'react';
+import {
+  api,
+  ClassroomPage,
+  failure,
+  Modal,
+  Notice,
+} from '@/components/groups/ClassroomLayout';
+import { NewAssignment } from '@/components/groups/ClassroomContent';
+import s from '@/components/groups/Classroom.module.css';
 
-const baseUrl = process.env.NEXT_PUBLIC_API_URL;
-const DEFAULT_TIMEZONE_FORMATTER = new Intl.DateTimeFormat();
-
-async function fetchFinalGrades(classroomId) {
-  try {
-    const url = `${baseUrl}/submission/getStudentsSubmissionsFinalGrades/${classroomId}`;
-    const data = await request(url, 'POST', {
-      timezone: DEFAULT_TIMEZONE_FORMATTER.resolvedOptions().timeZone,
-    });
-    return data && data.success ? data.body : null;
-  } catch (err) {
-    console.log(err);
-    return null;
-  }
+function score(grade) {
+  return Number(grade.toFixed(2));
 }
 
-const Gradebook = () => {
-  const [students, setStudents] = useState([]);
-  const [assignments, setAssignments] = useState([]);
-  const [progress, setProgress] = useState(0);
-  const [viewCreateAssignment, setViewCreateAssignment] = useState(false);
-  const [loadingAuth, setLoadingAuth] = useState(true);
-  const [authorized, setAuthorized] = useState(false);
-  const [isEditingGrade, setIsEditingGrade] = useState({});
-  const [newGrade, setNewGrade] = useState('');
-  const classroomIdRef = useRef(-1);
-
-  const router = useRouter();
-  const { group } = router.query;
-
+function Gradebook({ classroom, isTeacher }) {
+  const { classCode, assignments = [] } = classroom;
+  const [rows, setRows] = useState(null);
+  const [revision, setRevision] = useState(0);
+  const [editing, setEditing] = useState(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  function refresh() {
+    setRows(null);
+    setRevision((r) => r + 1);
+  }
   useEffect(() => {
-    if (!router.isReady) return undefined;
-    if (!group) {
-      setLoadingAuth(false);
-      return undefined;
-    }
-
-    let cancelled = false;
-    setLoadingAuth(true);
-
-    const loadGradebook = async () => {
-      try {
-        const authRes = await request(
-          `${baseUrl}/classroom/auth/${group}`,
-          'GET',
-          null
-        );
-        const isTeacher = Boolean(authRes?.success && authRes?.isTeacher);
-
-        if (cancelled) return;
-        if (!isTeacher) {
-          setAuthorized(false);
-          return;
-        }
-
-        const classData = await request(
-          `${baseUrl}/classroom/classroom-by-classcode/${group}`,
-          'GET',
-          null
-        );
-        if (cancelled) return;
-
-        if (classData && classData.success) {
-          setAssignments(classData.body.assignments || []);
-          classroomIdRef.current = classData.body.id;
-          const grades = await fetchFinalGrades(classData.body.id);
-          if (!cancelled && grades) {
-            setStudents(grades);
-          }
-        }
-        if (!cancelled) {
-          setAuthorized(true);
-        }
-      } catch (err) {
-        console.error(err);
-      } finally {
-        if (!cancelled) {
-          setLoadingAuth(false);
-        }
-      }
-    };
-
-    loadGradebook();
-    return () => {
-      cancelled = true;
-    };
-  }, [group, router.isReady]);
-
-  async function saveGrade() {
-    const url = `${baseUrl}/submission/update-student-grade`;
-    const nGrade = (newGrade / isEditingGrade.total) * 100;
-    const body = {
-      newGrade: nGrade,
-      uid: isEditingGrade.uid,
-      assignmentId: isEditingGrade.assignmentId,
-    };
-    const response = await request(url, 'PUT', body);
-    if (response?.success) {
-      const updatedGrades = await fetchFinalGrades(classroomIdRef.current);
-      if (updatedGrades) {
-        setStudents(updatedGrades);
-      }
-    }
-    setNewGrade('');
+    const controller = new AbortController();
+    const path = isTeacher
+      ? 'getStudentsSubmissionsFinalGrades/' + classroom.id
+      : 'student-finalgrade/' + encodeURIComponent(classCode);
+    api(
+      '/submission/' + path,
+      'POST',
+      { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone },
+      controller.signal,
+    ).then((result) => {
+      if (controller.signal.aborted) return;
+      const grades = isTeacher
+        ? result?.rows || result?.body
+        : [result?.row || result?.body];
+      setRows(
+        result?.success && Array.isArray(grades) && grades.every(Boolean)
+          ? grades
+          : false,
+      );
+    });
+    return () => controller.abort();
+  }, [classCode, classroom.id, isTeacher, revision]);
+  async function save(event) {
+    event.preventDefault();
+    if (busy) return;
+    const grade = Number(new FormData(event.currentTarget).get('grade'));
+    setBusy(true);
+    const result = await api('/submission/update-student-grade', 'PUT', {
+      uid: editing.uid,
+      assignmentId: editing.assignment.id,
+      newGrade: (grade / editing.total) * 100,
+    });
+    setBusy(false);
+    if (!result?.success)
+      return setError(failure(result, 'Could not save this grade.'));
+    setEditing(null);
+    refresh();
   }
-
-  if (viewCreateAssignment && group) {
-    return <CreateAssignment classCode={group} />;
-  }
-
-  if (!loadingAuth && !authorized) {
+  function cell(row, assignment) {
+    const data = row.grades?.[assignment.id] || row[assignment.name];
+    if (!data) return <span className={s.muted}>—</span>;
+    const total = data.total ?? assignment.totalPoints;
+    const submitted =
+      data.submissionId || (data.grade != null && data.grade >= 0);
+    const label =
+      data.grade === -1
+        ? 'Missing'
+        : data.grade == null
+          ? submitted
+            ? 'Ungraded'
+            : 'Not submitted'
+          : `${score(data.grade)}/${total}`;
+    const review =
+      data.submissionId &&
+      `/assignments/${assignment.id}/submissions/${data.submissionId}${isTeacher ? '?key=t' : ''}`;
     return (
-      <>
-        <Head>
-          <title>Gradebook - CTFGuide</title>
-        </Head>
-        <StandardNav />
-        <div className="min-h-screen bg-neutral-900 flex items-center justify-center px-4">
-          <div className="text-center max-w-md mx-auto">
-            <h1 className="text-2xl font-bold text-white mb-3">
-              Classroom Access Required
-            </h1>
-            <p className="text-neutral-400 mb-6">
-              You need teacher permissions for this classroom to view the gradebook.
-            </p>
-            <Link
-              href="/groups"
-              className="inline-flex items-center justify-center px-4 py-2 rounded-lg bg-neutral-800 text-white hover:bg-neutral-700 transition-colors"
-            >
-              Back to Classrooms
-            </Link>
-          </div>
-        </div>
-        <Footer />
-      </>
+      <div>
+        {isTeacher && submitted && total > 0 ? (
+          <button
+            className={s.link}
+            aria-label={`Edit grade for ${row.name} on ${assignment.name}: ${label}`}
+            onClick={() => {
+              setError('');
+              setEditing({
+                assignment,
+                uid: row.uid || data.uid,
+                total,
+                grade: data.grade,
+                name: row.name,
+                review,
+              });
+            }}
+          >
+            {label}
+          </button>
+        ) : review ? (
+          <Link href={review} className={s.link}>
+            {label}
+          </Link>
+        ) : (
+          label
+        )}
+        {data.late && submitted && <div className={s.muted}>Late</div>}
+      </div>
     );
   }
-
+  const final = (row) =>
+    Number.isFinite(row.finalGrade) ? score(row.finalGrade) + '%' : '—';
   return (
     <>
-      <Head>
-        <title>Gradebook - CTFGuide</title>
-      </Head>
-      <StandardNav />
-      <div className="border-b border-neutral-800">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="flex h-14 items-center space-x-4">
-            <Link
-              href={`/groups/${group}/home`}
-              className="text-neutral-400 hover:text-white transition-colors"
-            >
-              Home
-            </Link>
-            <Link
-              href={`/groups/${group}/view-all-assignments`}
-              className="text-neutral-400 hover:text-white transition-colors"
-            >
-              Assignments
-            </Link>
-            <Link
-              href={`/groups/${group}/gradebook`}
-              className="text-white transition-colors"
-            >
-              Gradebook
-            </Link>
-            <Link
-              href={`/groups/${group}/settings`}
-              className="text-neutral-400 hover:text-white transition-colors"
-            >
-              Settings
-            </Link>
-          </div>
+      <div className={s.title}>
+        <div>
+          <h1>{isTeacher ? 'Gradebook' : 'My grades'}</h1>
+          {isTeacher && assignments.length > 0 && (
+            <p className={s.sub}>
+              Select a submitted grade to review or update it.
+            </p>
+          )}
+          {!isTeacher && rows?.[0] && (
+            <p className={s.sub}>
+              Course grade <strong>{final(rows[0])}</strong>
+            </p>
+          )}
         </div>
+        {isTeacher && <NewAssignment classCode={classCode} />}
       </div>
-
-      <LoadingBar
-        color="#0062ff"
-        progress={progress}
-        onLoaderFinished={() => setProgress(0)}
-      />
-
-      <Loader isLoad={loadingAuth} />
-      {!loadingAuth && authorized && (
-        <div className="min-h-screen">
-          <div className="mx-auto mt-10 max-w-6xl">
-            <div className="flex items-center justify-between mb-6">
-              <h1 className="text-white font-bold text-3xl">Gradebook</h1>
-              <div className="flex gap-4">
-                <button
-                  type="button"
-                  onClick={() => setViewCreateAssignment(true)}
-                  className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg transition-colors"
-                  disabled
-                  data-tooltip-id="new-assignment-tooltip"
-                  data-tooltip-content="Temporarily disabled due to technical issues"
-                >
-                  <i className="fas fa-plus-circle mr-2" aria-hidden="true" />
-                  New Assignment
-                </button>
-              </div>
-            </div>
-
-            <GradebookTable
-              students={students}
-              assignments={assignments}
-              isEditingGrade={isEditingGrade}
-              setIsEditingGrade={setIsEditingGrade}
-              newGrade={newGrade}
-              setNewGrade={setNewGrade}
-              saveGrade={saveGrade}
-            />
-          </div>
+      {!assignments.length ? (
+        <Notice>No assignments to grade yet.</Notice>
+      ) : rows === null ? (
+        <Notice>Loading grades…</Notice>
+      ) : !rows ? (
+        <Notice retry={refresh}>We couldn’t load grades.</Notice>
+      ) : !rows.length ? (
+        <Notice>No students enrolled yet.</Notice>
+      ) : isTeacher ? (
+        <div className={s.tableWrap}>
+          <table className={s.table} aria-label="Course grades">
+            <thead>
+              <tr>
+                <th scope="col">Student</th>
+                {assignments.map((a) => (
+                  <th scope="col" key={a.id}>
+                    <Link
+                      className={s.link}
+                      href={`/assignments/teacher/${a.id}`}
+                    >
+                      {a.name}
+                    </Link>
+                  </th>
+                ))}
+                <th scope="col">Final grade</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row, index) => (
+                <tr key={row.uid || index}>
+                  <td>{row.name}</td>
+                  {assignments.map((a) => (
+                    <td key={a.id}>{cell(row, a)}</td>
+                  ))}
+                  <td>{final(row)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
+      ) : (
+        <section className={s.panel}>
+          {assignments.map((a) => (
+            <div className={s.row} key={a.id}>
+              <Link className={s.link} href={`/assignments/student/${a.id}`}>
+                {a.name}
+              </Link>
+              {cell(rows[0], a)}
+            </div>
+          ))}
+        </section>
       )}
-      <Tooltip id="new-assignment-tooltip" />
-      {!loadingAuth && <Footer />}
+      {editing && (
+        <Modal title="Edit grade" busy={busy} onClose={() => setEditing(null)}>
+          <form className={s.form} onSubmit={save}>
+            <p>
+              {editing.name} · {editing.assignment.name}
+            </p>
+            {editing.review && (
+              <Link className={s.link} href={editing.review}>
+                View submission
+              </Link>
+            )}
+            <label>
+              Points out of {editing.total}
+              <input
+                name="grade"
+                type="number"
+                min={0}
+                max={editing.total}
+                step="any"
+                required
+                defaultValue={editing.grade ?? ''}
+              />
+              <small>Enter the final score, including any late penalty.</small>
+            </label>
+            {error && (
+              <p className={s.error} role="alert">
+                {error}
+              </p>
+            )}
+            <div className={s.actionBar}>
+              <button
+                type="button"
+                className={s.action}
+                disabled={busy}
+                onClick={() => setEditing(null)}
+              >
+                Cancel
+              </button>
+              <button className={s.primary} disabled={busy}>
+                Save grade
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
     </>
   );
-};
-
-export default Gradebook;
+}
+export default function Grades() {
+  return (
+    <ClassroomPage title="Grades">
+      {(props) => <Gradebook {...props} />}
+    </ClassroomPage>
+  );
+}

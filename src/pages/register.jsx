@@ -1,4 +1,3 @@
-import Head from 'next/head';
 import Link from 'next/link';
 import { useState } from 'react';
 import { OnboardingFlow } from '@/components/onboarding/OnboardingFlow';
@@ -99,14 +98,14 @@ export default function Register() {
 
   if (onboarding) {
     return (
-      <>
-        <Head>
-          <title>Get started | CTFGuide</title>
-        </Head>
-        <main className="min-h-screen">
-          <OnboardingFlow {...onboarding} />
-        </main>
-      </>
+      <OnboardingFlow
+        {...onboarding}
+        onChangeAccount={() => {
+          setCode('');
+          setVerifying(false);
+          setOnboarding(null);
+        }}
+      />
     );
   }
 

@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useContext, useEffect, useState } from 'react';
+import { Context } from '@/context';
 import request from '@/utils/request';
 
 const api = process.env.NEXT_PUBLIC_API_URL;
@@ -61,6 +62,7 @@ function useSolveStreak() {
 }
 
 export function useDashboardData() {
+  const { setPoints } = useContext(Context);
   const [recommended, setRecommended] = useState();
   const [popular, setPopular] = useState();
   const [account, setAccount] = useState();
@@ -81,6 +83,7 @@ export function useDashboardData() {
       const user = await read('/account', signal);
       if (signal.aborted) return;
       setAccount(user?.username ? user : null);
+      if (user?.username && Number.isFinite(user.points)) setPoints(user.points);
       if (user?.username && user.hasCompletedOnboarding === false) {
         setIsOnboardingOpen(true);
       }
@@ -108,7 +111,7 @@ export function useDashboardData() {
       clearInterval(interval);
       document.removeEventListener('visibilitychange', refreshFeed);
     };
-  }, []);
+  }, [setPoints]);
 
   return {
     recommended,

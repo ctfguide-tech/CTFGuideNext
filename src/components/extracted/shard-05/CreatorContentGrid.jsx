@@ -1,231 +1,226 @@
 import Link from 'next/link';
-import { formatUtcNumericDate } from '@/utils/formatters';
+import { useState } from 'react';
+import {
+  ArrowUpRight,
+  BookOpen,
+  FilePenLine,
+  Flag,
+  Pencil,
+  Search,
+} from 'lucide-react';
+import { Notice } from '@/components/create/StudioLayout';
+import s from '@/components/create/Studio.module.css';
 
-function FilterTabBar({ tabs, activeValue, onSelect }) {
-  return (
-    <div className="flex space-x-2 mb-4">
-      {tabs.map((tab) => (
-        <button
-          key={tab.value}
-          type="button"
-          onClick={() => onSelect(tab.value)}
-          className={`px-4 py-2 text-sm rounded-lg transition-colors duration-300 ${
-            activeValue === tab.value
-              ? 'bg-blue-600/90 text-white shadow-lg shadow-blue-600/20'
-              : 'bg-white/5 text-neutral-400 hover:bg-white/10 hover:text-white'
-          }`}
-        >
-          {tab.label}
-        </button>
-      ))}
-    </div>
-  );
+const sections = {
+  challenges: {
+    label: 'challenges',
+    Icon: Flag,
+    empty: 'Use New challenge to submit your first challenge for review.',
+    filters: ['Draft', 'In review', 'Changes requested', 'Published'],
+  },
+  modules: {
+    label: 'modules',
+    Icon: BookOpen,
+    empty:
+      'Create your first lesson or import a module you’ve already started.',
+    filters: ['Draft', 'In review', 'Changes requested', 'Published'],
+  },
+  writeups: {
+    label: 'writeups',
+    Icon: FilePenLine,
+    empty: 'Choose a challenge you’ve solved to start a writeup.',
+    filters: ['Draft', 'Published'],
+  },
+};
+
+function describe(type, item) {
+  const id = encodeURIComponent(item.id);
+  const category = Array.isArray(item.category)
+    ? item.category.join(', ')
+    : item.category;
+  if (type === 'challenges') {
+    const published = item.state === 'STANDARD_VERIFIED';
+    return {
+      status: published
+        ? 'Published'
+        : item.state === 'STANDARD_DRAFT'
+          ? 'Draft'
+          : item.state === 'STANDARD_PENDING'
+            ? 'Changes requested'
+            : 'In review',
+      meta: [
+        category,
+        item.difficulty?.toLowerCase(),
+        published && item.basePoints != null && item.basePoints + ' pts',
+      ]
+        .filter(Boolean)
+        .join(' · '),
+      edit: !published && '/create/edit?id=' + id,
+      view: published && '/challenges/' + id,
+    };
+  }
+  if (type === 'modules') {
+    const status = item.published
+      ? 'Published'
+      : item.status === 'PENDING_REVIEW'
+        ? 'In review'
+        : item.status === 'REJECTED'
+          ? 'Changes requested'
+          : 'Draft';
+    return {
+      status,
+      meta: category?.replaceAll('_', ' ').toLowerCase(),
+      edit:
+        ['Draft', 'Changes requested'].includes(status) &&
+        '/create/learn/editor?id=' + id,
+      view: '/learn/' + id,
+    };
+  }
+  return {
+    status: item.draft ? 'Draft' : 'Published',
+    meta: item.challenge?.title,
+    edit: '/create/editor?cid=' + id,
+    view:
+      !item.draft &&
+      item.challenge?.id &&
+      '/challenges/' +
+        encodeURIComponent(item.challenge.id) +
+        '/write-up/' +
+        id,
+  };
 }
+const date = new Intl.DateTimeFormat('en-US', {
+  year: 'numeric',
+  month: 'short',
+  day: 'numeric',
+  timeZone: 'UTC',
+});
 
-const CHALLENGE_TABS = [
-  { value: 'unverified', label: 'Unverified' },
-  { value: 'pending', label: 'Pending' },
-  { value: 'published', label: 'Published' },
-];
-
-const MODULE_TABS = [
-  { value: 'unverified', label: 'Unverified' },
-  { value: 'published', label: 'Published' },
-];
-
-const WRITEUP_TABS = [
-  { value: 'all', label: 'All' },
-  { value: 'draft', label: 'Drafts' },
-  { value: 'published', label: 'Published' },
-];
-
-export default function CreatorContentGrid({
-  challengeState,
-  challenges,
-  onSelectChallengeState,
-  moduleState,
-  modules,
-  onSelectModuleState,
-  writeupState,
-  writeups,
-  onSelectWriteupState,
-  onNewWriteup,
-}) {
+export default function CreatorContentGrid({ resource, type }) {
+  const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState('');
+  const { label, Icon, empty, filters } = sections[type];
+  if (resource.loading) return <Notice>Loading {label}…</Notice>;
+  if (!Array.isArray(resource.data))
+    return (
+      <Notice retry={resource.retry || (() => window.location.reload())}>
+        Couldn’t load your {label}.
+      </Notice>
+    );
+  const items = resource.data
+    .map((item) => ({ ...item, ...describe(type, item) }))
+    .filter(
+      (item) =>
+        (!filter || item.status === filter) &&
+        [item.title, item.meta]
+          .join(' ')
+          .toLowerCase()
+          .includes(search.trim().toLowerCase()),
+    );
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-      <div className="bg-[#161616] rounded-2xl border border-[#232323] shadow-2xl overflow-hidden">
-        <div className="p-6 border-b border-[#232323]">
-          <div className="flex items-center justify-between">
-            <h2 className="text-xl font-semibold text-white">Challenges</h2>
-            <Link
-              href="/create/new"
-              className="bg-blue-600 hover:bg-blue-700 text-white text-sm px-4 py-2 rounded-lg transition-colors duration-300"
-            >
-              New Challenge
-            </Link>
-          </div>
-        </div>
-        <div className="p-4">
-          <FilterTabBar
-            tabs={CHALLENGE_TABS}
-            activeValue={challengeState}
-            onSelect={onSelectChallengeState}
+    <section aria-label={'Your ' + label}>
+      <div className={s.tools}>
+        <div className={s.search}>
+          <Search size={17} aria-hidden />
+          <input
+            type="search"
+            aria-label={'Search ' + label}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder={'Search ' + label}
           />
-          {challenges.length > 0 ? (
-            <div className="space-y-3 max-h-[400px] overflow-y-auto scrollbar-thin scrollbar-thumb-neutral-700 scrollbar-track-neutral-800/50 pr-2">
-              {challenges.map((challenge) => (
-                <div
-                  key={challenge.id}
-                  className="flex items-center justify-between p-4 bg-[#1c1c1c] rounded-xl border border-[#2a2a2a] hover:border-[#333333] transition-colors duration-300"
-                >
+        </div>
+        <select
+          aria-label="Filter by status"
+          value={filter}
+          onChange={(e) => setFilter(e.target.value)}
+        >
+          <option value="">All statuses</option>
+          {filters.map((name) => (
+            <option key={name}>{name}</option>
+          ))}
+        </select>
+        {type === 'modules' && (
+          <Link className={s.link} href="/create/learn/editor?import=1">
+            Import module <ArrowUpRight size={16} aria-hidden />
+          </Link>
+        )}
+      </div>
+      {items.length ? (
+        <div className={s.list}>
+          <div className={s.tableHeading} aria-hidden>
+            <span>Title</span>
+            <span>Status</span>
+            <span>Last updated</span>
+            <span>Actions</span>
+          </div>
+          {items.map((item) => {
+            const when = new Date(item.updatedAt || item.createdAt);
+            const title = item.title || 'Untitled';
+            return (
+              <article className={s.item} key={item.id}>
+                <div className={s.itemTitle}>
+                  <Icon size={19} aria-hidden />
                   <div>
-                    <h3 className="text-white font-medium">{challenge.title}</h3>
-                    <p className="text-sm text-neutral-400 mt-1">
-                      Last updated {formatUtcNumericDate(challenge.updatedAt, '—')}
-                    </p>
-                  </div>
-                  <div className="flex space-x-3">
-                    <Link
-                      href={`/create/edit?id=${challenge.id}`}
-                      aria-label={`Edit ${challenge.title || 'challenge'}`}
-                      className="text-blue-400 hover:text-blue-300 transition-colors p-2 hover:bg-blue-600/10 rounded-lg"
-                    >
-                      <i className="fas fa-pencil-alt" aria-hidden="true" />
-                    </Link>
-                    <Link
-                      href={`/challenges/${challenge.id}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      aria-label={`Open ${challenge.title || 'challenge'} in new tab`}
-                      className="text-neutral-400 hover:text-neutral-300 transition-colors p-2 hover:bg-white/10 rounded-lg"
-                    >
-                      <i className="fas fa-external-link-alt" aria-hidden="true" />
-                    </Link>
+                    <h2>
+                      <Link href={item.edit || item.view}>{title}</Link>
+                    </h2>
+                    {item.meta && <p>{item.meta}</p>}
                   </div>
                 </div>
-              ))}
-            </div>
-          ) : (
-            <div className="text-center py-12 bg-[#1c1c1c] rounded-xl border border-[#2a2a2a]">
-              <i className="fas fa-folder-open text-4xl text-neutral-600 mb-3" aria-hidden="true" />
-              <p className="text-neutral-400">No challenges found</p>
-            </div>
-          )}
-        </div>
-      </div>
-
-      <div className="bg-[#161616] rounded-2xl border border-[#232323] shadow-2xl overflow-hidden">
-        <div className="p-6 border-b border-[#232323]">
-          <div className="flex items-center justify-between">
-            <h2 className="text-xl font-semibold text-white">Learn Modules</h2>
-            <Link
-              href="/create/learn/editor"
-              className="bg-blue-600 hover:bg-blue-700 text-white text-sm px-4 py-2 rounded-lg transition-colors duration-300"
-            >
-              Open Studio
-            </Link>
-          </div>
-        </div>
-        <div className="p-4">
-          <FilterTabBar
-            tabs={MODULE_TABS}
-            activeValue={moduleState}
-            onSelect={onSelectModuleState}
-          />
-          {modules.length > 0 ? (
-            <div className="space-y-3 max-h-[500px] overflow-y-auto scrollbar-thin scrollbar-thumb-neutral-700 scrollbar-track-neutral-800/50 pr-2">
-              {modules.map((module) => (
-                <div
-                  key={module.id}
-                  className="flex items-center justify-between p-4 bg-[#1c1c1c] rounded-xl border border-[#2a2a2a] hover:border-[#333333] transition-colors duration-300"
-                >
-                  <div>
-                    <h3 className="text-white font-medium">{module.title}</h3>
-                    <p className="text-sm text-neutral-400 mt-1">
-                      Last updated {formatUtcNumericDate(module.updatedAt, '—')}
-                    </p>
-                  </div>
-                  <div className="flex space-x-3">
+                <span className={s.status} data-state={item.status}>
+                  {item.status}
+                </span>
+                <span className={s.date}>
+                  {Number.isFinite(when.getTime()) ? date.format(when) : '—'}
+                </span>
+                <div className={s.actions}>
+                  {item.edit && (
                     <Link
-                      href={`/learn/${module.id}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      aria-label={`Open ${module.title || 'module'} in new tab`}
-                      className="text-neutral-400 hover:text-neutral-300 transition-colors p-2 hover:bg-white/10 rounded-lg"
+                      href={item.edit}
+                      className={s.link}
+                      aria-label={'Edit ' + title}
                     >
-                      <i className="fas fa-external-link-alt" aria-hidden="true" />
+                      <Pencil size={15} aria-hidden /> Edit
                     </Link>
-                  </div>
+                  )}
+                  {item.view && (
+                    <Link
+                      href={item.view}
+                      className={s.link}
+                      aria-label={'View ' + title}
+                    >
+                      View <ArrowUpRight size={16} aria-hidden />
+                    </Link>
+                  )}
                 </div>
-              ))}
-            </div>
-          ) : (
-            <div className="text-center py-12 bg-[#1c1c1c] rounded-xl border border-[#2a2a2a]">
-              <i className="fas fa-book text-4xl text-neutral-600 mb-3" aria-hidden="true" />
-              <p className="text-neutral-400">No modules found</p>
-            </div>
-          )}
+              </article>
+            );
+          })}
         </div>
-      </div>
-
-      <div className="bg-[#161616] rounded-2xl border border-[#232323] shadow-2xl overflow-hidden">
-        <div className="p-6 border-b border-[#232323]">
-          <div className="flex items-center justify-between">
-            <h2 className="text-xl font-semibold text-white">Writeups</h2>
+      ) : (
+        <div className={s.empty} role="status">
+          <Icon size={32} strokeWidth={1.55} aria-hidden />
+          <h2>
+            {resource.data.length
+              ? 'No matching ' + label
+              : 'No ' + label + ' yet'}
+          </h2>
+          {resource.data.length ? (
             <button
-              type="button"
-              onClick={onNewWriteup}
-              className="bg-blue-600/90 hover:bg-blue-600 text-white text-sm px-4 py-2 rounded-lg transition-colors duration-300 backdrop-blur-xl"
+              className={s.link}
+              onClick={() => {
+                setFilter('');
+                setSearch('');
+              }}
             >
-              New Writeup
+              Clear filters
             </button>
-          </div>
-        </div>
-        <div className="p-4">
-          <FilterTabBar
-            tabs={WRITEUP_TABS}
-            activeValue={writeupState}
-            onSelect={onSelectWriteupState}
-          />
-          {writeups.length > 0 ? (
-            <div className="space-y-3 h-[500px] overflow-y-auto scrollbar-thin scrollbar-thumb-neutral-700 scrollbar-track-neutral-800/50 p-4">
-              {writeups.map((writeup) => (
-                <div
-                  key={writeup.id}
-                  className="flex items-center justify-between p-3 bg-neutral-800/30 rounded-lg hover:bg-neutral-800/50 transition-colors"
-                >
-                  <div>
-                    <h3 className="text-white font-medium">{writeup.title}</h3>
-                    <p className="text-sm text-neutral-400">
-                      {writeup.draft ? (
-                        <span className="text-yellow-500">Draft</span>
-                      ) : (
-                        <span className="text-green-500">Published</span>
-                      )}
-                      {' · '}
-                      Last updated {formatUtcNumericDate(writeup.updatedAt, '—')}
-                    </p>
-                  </div>
-                  <div className="flex space-x-2">
-                    <Link
-                      href={`/create/editor?cid=${writeup.id}`}
-                      aria-label={`Edit ${writeup.title || 'writeup'}`}
-                      className="text-blue-400 hover:text-blue-300 transition-colors"
-                    >
-                      <i className="fas fa-pencil-alt" aria-hidden="true" />
-                    </Link>
-                  </div>
-                </div>
-              ))}
-            </div>
           ) : (
-            <div className="text-center py-12 bg-[#1c1c1c] rounded-xl border border-[#2a2a2a]">
-              <i className="fas fa-pen-fancy text-4xl text-neutral-700 mb-3" aria-hidden="true" />
-              <p className="text-neutral-400">No writeups yet</p>
-            </div>
+            <p>{empty}</p>
           )}
         </div>
-      </div>
-    </div>
+      )}
+    </section>
   );
 }

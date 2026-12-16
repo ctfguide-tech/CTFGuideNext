@@ -8,7 +8,7 @@ import { MobileNavDialog } from '@/components/shared/MobileNavDialog';
 
 const navigation = [
   { name: 'Enterprise', href: 'https://enterprise.ctfguide.com' },
-  { name: 'Careers', href: '/careers' },
+  { name: 'About', href: '/careers' },
   { name: 'Explorers League', href: 'https://github.com/ctfguide-tech' },
   { name: 'Open Source', href: 'https://github.com/ctfguide-tech' },
 ];

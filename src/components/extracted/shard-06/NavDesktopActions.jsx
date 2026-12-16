@@ -1,3 +1,4 @@
+import Image from 'next/image';
 import { Fragment } from 'react';
 import Link from 'next/link';
 import { Popover, Transition } from '@headlessui/react';
@@ -5,7 +6,6 @@ import { UpgradeProLink } from '@/components/nav/UpgradeProLink';
 import {
   CommandLineIcon,
   Cog6ToothIcon,
-  PencilSquareIcon,
   ShieldExclamationIcon,
   UserCircleIcon,
   ArrowRightIcon,
@@ -15,44 +15,25 @@ import {
 
 export function NavDesktopActions({
   role,
-  displayPoints,
-  isPointsAnimating,
   notificationData,
   username,
   pfp,
   onOpenAllNotifications,
-  onOpenUserPopover,
-  onClosePopover,
   onLogout,
 }) {
   return (
-    <div className="hidden shrink-0 items-center lg:inline-flex">
+    <div className="hidden shrink-0 items-center gap-2 lg:inline-flex xl:gap-3">
       <Link
         href="/terminal"
         aria-label="Terminal sessions"
         title="Terminal sessions"
-        className="mx-2 inline-flex h-9 w-9 items-center justify-center rounded-lg text-gray-300 transition-colors hover:bg-neutral-800 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400"
+        className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-gray-300 transition-colors hover:bg-neutral-800 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400"
       >
         <CommandLineIcon aria-hidden="true" className="h-6 w-6" />
       </Link>
       <UpgradeProLink role={role} />
 
-      <div
-        className={`tooltip mb-0 ml-4 flex cursor-pointer items-center space-x-2 rounded-lg px-4 py-1 transition-colors duration-300 ${
-          isPointsAnimating ? 'ring-2 ring-green-400 shadow-lg shadow-green-400/20' : ''
-        }`}
-        style={{ backgroundColor: '#212121', borderWidth: '0px' }}
-      >
-        <h1
-          className={`mx-auto mb-0 mt-0 text-center transition-colors duration-300 ${
-            isPointsAnimating ? 'text-green-400' : 'text-blue-500'
-          }`}
-        >
-          <i className="far fa-check-circle" aria-hidden="true" /> {displayPoints}
-        </h1>
-      </div>
-
-      <Popover className="relative ml-4">
+      <Popover className="relative">
         <Popover.Button
           aria-label="Notifications"
           className="rounded-full p-1 text-gray-400 hover:text-white focus:outline-none"
@@ -71,7 +52,9 @@ export function NavDesktopActions({
           <Popover.Panel className="absolute right-0 z-20 mt-2 w-80 overflow-hidden rounded-md bg-neutral-900 shadow-lg">
             <div className="p-2">
               <div className="border-b border-neutral-800 px-4 py-3">
-                <h3 className="text-sm font-medium text-white">Notifications</h3>
+                <h3 className="text-sm font-medium text-white">
+                  Notifications
+                </h3>
               </div>
 
               <div className="max-h-96 overflow-y-auto">
@@ -79,41 +62,50 @@ export function NavDesktopActions({
                   notificationData.slice(0, 6).map((item) => (
                     <div
                       key={item.id || `${item.message}-${item.receivedTime}`}
-                      className="cursor-pointer border-b border-neutral-800/50 px-4 py-3 transition-colors last:border-0 hover:bg-neutral-800"
+                      className="border-b border-neutral-800/50 px-4 py-3 transition-colors last:border-0 hover:bg-neutral-800"
                     >
                       <div className="flex items-start">
                         <div className="flex-shrink-0">
                           <div className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-500/10">
-                            <BellIcon className="h-4 w-4 text-blue-500" aria-hidden="true" />
+                            <BellIcon
+                              className="h-4 w-4 text-blue-500"
+                              aria-hidden="true"
+                            />
                           </div>
                         </div>
                         <div className="ml-3 flex-1">
-                          <p className="text-sm text-gray-200">{item.message}</p>
-                          <p className="mt-1 text-xs text-gray-500">{item.receivedTime}</p>
+                          <p className="text-sm text-gray-200">
+                            {item.message}
+                          </p>
+                          <p className="mt-1 text-xs text-gray-500">
+                            {item.receivedTime}
+                          </p>
                         </div>
                       </div>
                     </div>
                   ))
                 ) : (
                   <div className="px-4 py-6 text-center">
-                    <BellIcon className="mx-auto h-8 w-8 text-gray-500" aria-hidden="true" />
-                    <p className="mt-2 text-sm text-gray-500">No new notifications</p>
+                    <BellIcon
+                      className="mx-auto h-8 w-8 text-gray-500"
+                      aria-hidden="true"
+                    />
+                    <p className="mt-2 text-sm text-gray-500">
+                      No new notifications
+                    </p>
                   </div>
                 )}
               </div>
 
               {notificationData.length > 0 && (
                 <div className="border-t border-neutral-800 bg-neutral-900 px-4 py-3">
-                  <button
+                  <Popover.Button
                     type="button"
-                    onClick={() => {
-                      onOpenAllNotifications();
-                      onClosePopover();
-                    }}
+                    onClick={onOpenAllNotifications}
                     className="block w-full text-center text-sm text-blue-500 hover:text-blue-400"
                   >
                     View all notifications
-                  </button>
+                  </Popover.Button>
                 </div>
               )}
             </div>
@@ -121,16 +113,19 @@ export function NavDesktopActions({
         </Transition>
       </Popover>
 
-      <div className="hidden px-2 md:flex md:flex-shrink-0 md:items-center">
-        <Popover as="div" className="relative ml-3">
+      <div className="hidden md:flex md:flex-shrink-0 md:items-center">
+        <Popover as="div" className="relative">
           <div>
             <Popover.Button
-              onClick={onOpenUserPopover}
+              disabled={!username}
               className="flex rounded-full bg-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
             >
               <span className="sr-only">Open user menu</span>
               {pfp ? (
-                <img
+                <Image
+                  width={40}
+                  height={40}
+                  unoptimized
                   className="h-10 w-10 rounded-full border border-white bg-neutral-900"
                   src={pfp}
                   loading="lazy"
@@ -153,10 +148,17 @@ export function NavDesktopActions({
             <Popover.Panel className="absolute right-0 z-40 mt-2 w-48 origin-top-right overflow-hidden rounded-md bg-neutral-800 text-sm shadow-md shadow-black/30 ring-1 ring-black ring-opacity-5 focus:outline-none">
               <div className="flex w-full items-center">
                 <Link
-                  href={`/users/${username}`}
+                  href={
+                    username
+                      ? `/users/${encodeURIComponent(username)}`
+                      : '/dashboard'
+                  }
                   className="flex w-full px-4 py-3 text-neutral-50 hover:bg-neutral-700"
                 >
-                  <UserCircleIcon className="mr-4 block h-6 w-6" aria-hidden="true" />
+                  <UserCircleIcon
+                    className="mr-4 block h-6 w-6"
+                    aria-hidden="true"
+                  />
                   Profile
                 </Link>
               </div>
@@ -165,30 +167,21 @@ export function NavDesktopActions({
                   href="/settings"
                   className="flex w-full px-4 py-3 text-neutral-50 hover:bg-neutral-700"
                 >
-                  <Cog6ToothIcon className="mr-4 block h-6 w-6" aria-hidden="true" />
+                  <Cog6ToothIcon
+                    className="mr-4 block h-6 w-6"
+                    aria-hidden="true"
+                  />
                   Settings
                 </Link>
               </div>
-              <a
-                href="https://ctfguide.hellonext.co/b/feedback"
-                className="hidden flex w-full px-4 py-3 text-neutral-50 hover:bg-neutral-700"
-              >
-                <PencilSquareIcon className="mr-4 block h-6 w-6" aria-hidden="true" />
-                Feedback
-              </a>
-              <Link
-                href="/report"
-                className="hidden flex w-full px-4 py-3 text-neutral-50 hover:bg-neutral-700"
-              >
-                <ShieldExclamationIcon className="mr-4 block h-6 w-6" aria-hidden="true" />
-                Report
-              </Link>
-
               <Link
                 href="/report"
                 className="flex w-full px-4 py-3 text-neutral-50 hover:bg-neutral-700"
               >
-                <ShieldExclamationIcon className="mr-4 block h-6 w-6" aria-hidden="true" />
+                <ShieldExclamationIcon
+                  className="mr-4 block h-6 w-6"
+                  aria-hidden="true"
+                />
                 Report an Issue
               </Link>
 
@@ -197,7 +190,10 @@ export function NavDesktopActions({
                   href="/moderation"
                   className="flex w-full px-4 py-3 text-neutral-50 hover:bg-neutral-700"
                 >
-                  <ShieldCheckIcon className="mr-4 block h-6 w-6" aria-hidden="true" />
+                  <ShieldCheckIcon
+                    className="mr-4 block h-6 w-6"
+                    aria-hidden="true"
+                  />
                   Moderation
                 </Link>
               )}
@@ -207,7 +203,10 @@ export function NavDesktopActions({
                 onClick={onLogout}
                 className="flex w-full cursor-pointer px-4 py-3 text-neutral-50 hover:bg-neutral-700"
               >
-                <ArrowRightIcon className="mr-4 block h-6 w-6" aria-hidden="true" />
+                <ArrowRightIcon
+                  className="mr-4 block h-6 w-6"
+                  aria-hidden="true"
+                />
                 Sign out
               </button>
             </Popover.Panel>

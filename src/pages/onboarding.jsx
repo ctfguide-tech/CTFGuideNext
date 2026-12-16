@@ -1,6 +1,5 @@
-import Head from 'next/head';
-import { OnboardingFlow } from '@/components/onboarding/OnboardingFlow';
-
+// The final form lives in the sign-up flow. Its verified credentials are only
+// held in memory and cannot be recovered by opening a standalone URL.
 export async function getServerSideProps(context) {
   const token = context.req?.cookies?.idToken;
   const apiUrl = process.env.NEXT_PUBLIC_API_URL;
@@ -27,28 +26,13 @@ export async function getServerSideProps(context) {
         }
       }
     } catch {
-      // Proceed to render onboarding when account check is unavailable
+      // The registration page also offers sign-in for existing accounts.
     }
   }
 
-  return { props: {} };
+  return { redirect: { destination: '/register', permanent: false } };
 }
 
 export default function Onboarding() {
-  return (
-    <>
-      <Head>
-        <title>Dashboard - CTFGuide</title>
-        <meta
-          name="description"
-          content="Cybersecurity made easy for everyone"
-        />
-      </Head>
-      <main>
-        <div className="h-flex h-screen items-center justify-center">
-          <OnboardingFlow />
-        </div>
-      </main>
-    </>
-  );
+  return null;
 }

@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Context } from '@/context';
 import { Logo } from '@/components/Logo';
@@ -118,56 +118,4 @@ export function useAuthentication() {
   }, [username]);
 
   return { isAuthenticated, authLoading };
-}
-
-export function useCountingAnimation(targetValue, duration = 1500) {
-  const [count, setCount] = useState(targetValue || 0);
-  const [isAnimating, setIsAnimating] = useState(false);
-  const countRef = useRef(targetValue || 0);
-  const isAnimatingRef = useRef(false);
-  const rafIdRef = useRef(null);
-
-  useEffect(() => {
-    return () => {
-      if (rafIdRef.current !== null) {
-        cancelAnimationFrame(rafIdRef.current);
-      }
-    };
-  }, []);
-
-  const startAnimation = useCallback(
-    (newTarget) => {
-      if (isAnimatingRef.current || countRef.current === newTarget) return;
-
-      isAnimatingRef.current = true;
-      setIsAnimating(true);
-      const startValue = countRef.current;
-      const startTime = Date.now();
-
-      const animate = () => {
-        const elapsed = Date.now() - startTime;
-        const progress = Math.min(elapsed / duration, 1);
-        const easeOutQuart = 1 - Math.pow(1 - progress, 4);
-        const currentCount = Math.floor(startValue + (newTarget - startValue) * easeOutQuart);
-
-        countRef.current = currentCount;
-        setCount(currentCount);
-
-        if (progress < 1) {
-          rafIdRef.current = requestAnimationFrame(animate);
-        } else {
-          countRef.current = newTarget;
-          setCount(newTarget);
-          isAnimatingRef.current = false;
-          setIsAnimating(false);
-          rafIdRef.current = null;
-        }
-      };
-
-      rafIdRef.current = requestAnimationFrame(animate);
-    },
-    [duration]
-  );
-
-  return { count, startAnimation, isAnimating };
 }

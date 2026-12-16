@@ -1,79 +1,107 @@
-import { useState } from 'react';
-import Head from 'next/head';
 import Link from 'next/link';
-import { StandardNav } from '@/components/StandardNav';
-import { Footer } from '@/components/Footer';
-import { useSubmissionViewer } from '@/components/extracted/shard-09/useSubmissionViewer';
-import { SubmissionHeaderBanner } from '@/components/extracted/shard-09/SubmissionHeaderBanner';
-import { SubmissionsSidebar } from '@/components/extracted/shard-09/SubmissionsSidebar';
+import {
+  useRecording,
+  useSubmissionViewer,
+} from '@/components/extracted/shard-09/useSubmissionViewer';
 import { KanaTimeline } from '@/components/extracted/shard-09/KanaTimeline';
-import { PenaltyExplanationModal } from '@/components/extracted/shard-09/PenaltyExplanationModal';
+import { Crumbs, Page, Notice } from '@/components/groups/ClassroomLayout';
+import { dateTime, memberName } from '@/components/groups/ClassroomContent';
+import ClassroomNav from '@/components/groups/classroomNav';
+import { Submissions } from '@/components/groups/assignments/AssignmentView';
+import s from '@/components/groups/Classroom.module.css';
 
-export default function Id() {
-  const [open, setOpen] = useState(false);
-  const {
-    demoContainerRef,
-    assignment,
-    submission,
-    isLoading,
-    kanaLog,
-    role,
-    submissions,
-    accessDenied,
-    seekToTime,
-  } = useSubmissionViewer();
-
+function Recording({ submission }) {
+  const { container, state, events, load, seek } = useRecording(submission);
   return (
-    <>
-      <Head>
-        <title>Submission Review - CTFGuide</title>
-      </Head>
-      <StandardNav />
-      <main className="min-h-screen">
-        {accessDenied ? (
-          <div className="mx-auto max-w-2xl px-4 py-16 text-center text-white">
-            <h1 className="text-2xl font-bold mb-3">Access Restricted</h1>
-            <p className="text-neutral-300 mb-6">
-              You are not a member of this classroom.
-            </p>
+    <section className={`${s.panel} ${s.body} ${s.stack}`}>
+      <h2>Session recording</h2>
+      {state === 'idle' && (
+        <button className={s.link} onClick={load}>
+          Load recording
+        </button>
+      )}
+      {state === 'loading' && <p role="status">Looking for this session…</p>}
+      {state === 'error' && (
+        <Notice retry={load}>This recording is unavailable.</Notice>
+      )}
+      <div
+        className="min-w-0 overflow-hidden"
+        ref={container}
+        hidden={state !== 'ready'}
+      />
+      {events.length > 0 && <KanaTimeline kanaLog={events} onSeek={seek} />}
+    </section>
+  );
+}
+
+export default function SubmissionReview() {
+  const { assignment, submission, loading, retry, isTeacher } =
+    useSubmissionViewer();
+  const hintsUsed = submission?.hintsUsed?.length ?? 0;
+  const name =
+    submission && (memberName(submission.user) || submission.user.username);
+  return (
+    <Page title="Submission review">
+      {loading ? (
+        <Notice>Loading submission…</Notice>
+      ) : !submission ? (
+        <>
+          <Crumbs>Submission</Crumbs>
+          <Notice retry={retry}>This submission is unavailable.</Notice>
+        </>
+      ) : (
+        <>
+          <Crumbs classroom={assignment.classroom}>Submission</Crumbs>
+          <ClassroomNav
+            classCode={assignment.classroom.classCode}
+            isTeacher={isTeacher}
+          />
+          <div className={s.title}>
+            <div>
+              <h1>{assignment.name}</h1>
+              <p className={s.sub}>
+                {name} · {dateTime(submission.createdAt)}
+                {submission.isLate ? ' · Late' : ''}
+              </p>
+            </div>
             <Link
-              href="/groups"
-              className="inline-block rounded-lg bg-blue-600 px-4 py-2 font-semibold text-white hover:bg-blue-500"
+              className={s.action}
+              href={`/assignments/${isTeacher ? 'teacher' : 'student'}/${assignment.id}`}
             >
-              Back to Groups
+              Back to assignment
             </Link>
           </div>
-        ) : (
-          <div className="mx-auto mt-4">
-            <SubmissionHeaderBanner
-              submission={submission}
-              assignment={assignment}
-              role={role}
-            />
-            <div className="mx-auto mt-4 px-4">
-              <div className="grid grid-cols-4 gap-x-8">
-                {role === 't' && (
-                  <SubmissionsSidebar
-                    isLoading={isLoading}
-                    submissions={submissions}
-                    assignmentId={assignment?.id}
-                  />
-                )}
-                <div className={role !== 't' ? 'col-span-3' : 'col-span-2'}>
-                  <div
-                    ref={demoContainerRef}
-                    className="h-1/2 w-full border border-neutral-800"
-                    id="demo"
-                  />
+          <div className={isTeacher ? s.columns : s.stack}>
+            <div className={s.stack}>
+              <section className={s.panel}>
+                <div className={s.panelHead}>
+                  <h2>Grade</h2>
+                  <strong className="text-xl">
+                    {submission.grade == null
+                      ? 'Ungraded'
+                      : Number(submission.grade.toFixed(2)) + '%'}
+                  </strong>
                 </div>
-                <KanaTimeline kanaLog={kanaLog} onSeek={seekToTime} />
-                <PenaltyExplanationModal open={open} setOpen={setOpen} />
-              </div>
+                <div className={s.row}>
+                  <span>
+                    {hintsUsed} {hintsUsed === 1 ? 'hint' : 'hints'} used
+                  </span>
+                  <Link
+                    className={s.link}
+                    href={`/groups/${assignment.classroom.classCode}/${isTeacher ? 'gradebook' : 'student-gradebook'}`}
+                  >
+                    {isTeacher ? 'Edit in gradebook' : 'My grades'}
+                  </Link>
+                </div>
+              </section>
+              <Recording key={submission.id} submission={submission} />
             </div>
+            {isTeacher && (
+              <Submissions assignment={assignment} current={submission.id} />
+            )}
           </div>
-        )}
-      </main>
-      <Footer />
-    </>
+        </>
+      )}
+    </Page>
   );
 }

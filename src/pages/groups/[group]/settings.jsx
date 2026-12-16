@@ -1,179 +1,262 @@
-import Head from 'next/head';
-import Link from 'next/link';
-import { StandardNav } from '@/components/StandardNav';
-import { Footer } from '@/components/Footer';
-import StudentSettings from '@/components/groups/StudentSettings';
-import Loader from '@/components/Loader';
-import { ToastContainer } from 'react-toastify';
-import 'react-toastify/dist/ReactToastify.css';
-import { useClassroomSettings } from '@/components/extracted/shard-04/useClassroomSettings';
-import { ClassroomSettingsForm } from '@/components/extracted/shard-04/ClassroomSettingsForm';
-import { ClassroomConfirmDialog } from '@/components/extracted/shard-04/ClassroomConfirmDialog';
+import { useState } from 'react';
+import { useRouter } from 'next/router';
+import {
+  api,
+  ClassroomPage,
+  CopyButton,
+  failure,
+  Modal,
+} from '@/components/groups/ClassroomLayout';
+import ClassroomFields, {
+  readClassroom,
+} from '@/components/groups/ClassroomFields';
+import { InviteTeacher } from '@/components/groups/ClassroomContent';
+import s from '@/components/groups/Classroom.module.css';
 
-export default function TeacherSettings() {
-  const settings = useClassroomSettings();
-
-  if (settings.isStudent) {
-    return <StudentSettings />;
+function Settings({ classroom, isTeacher, reload }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [confirm, setConfirm] = useState(null);
+  const [error, setError] = useState('');
+  const [search, setSearch] = useState('');
+  const {
+    id: classroomId,
+    classCode,
+    teachers = [],
+    students = [],
+    blackList = [],
+  } = classroom;
+  const members = [
+    ...new Set([...students.map((student) => student.username), ...blackList]),
+  ].filter((name) => name?.toLowerCase().includes(search.toLowerCase()));
+  const canLeave = !isTeacher || teachers.length > 1;
+  async function save(event) {
+    event.preventDefault();
+    if (busy) return;
+    const { name, org, description, open, numberOfSeats } = readClassroom(
+      event.currentTarget,
+    );
+    if (!name) return setError('Enter a course name.');
+    setBusy(true);
+    setError('');
+    try {
+      const result = await api(
+        '/classroom/save/' + encodeURIComponent(classCode),
+        'POST',
+        {
+          nameOfClassroom: name,
+          description,
+          org,
+          openStatus: open,
+        },
+      );
+      if (!result?.success)
+        return setError(failure(result, 'Unable to save classroom settings.'));
+      const seatsToAdd = numberOfSeats - classroom.numberOfSeats;
+      if (seatsToAdd > 0) {
+        const added = await api('/classroom/add-seat', 'POST', {
+          pricingPlan: classroom.pricingPlan,
+          classroomId,
+          seatsToAdd,
+        });
+        if (!added?.success)
+          return setError(
+            'Class details saved. ' +
+              failure(added, 'We couldn’t add seats. Please try again.'),
+          );
+        if (added.sessionId) {
+          const { loadStripe } = await import('@stripe/stripe-js');
+          const stripe = await loadStripe(
+            process.env.NEXT_PUBLIC_APP_STRIPE_KEY,
+          );
+          const checkout = await stripe.redirectToCheckout({
+            sessionId: added.sessionId,
+          });
+          if (checkout?.error) setError(checkout.error.message);
+          return;
+        }
+      }
+      await router.push(`/groups/${classCode}/home`);
+    } catch {
+      setError(
+        'We couldn’t complete checkout for the new seats. Please try again.',
+      );
+    } finally {
+      setBusy(false);
+    }
   }
-
-  const isSelectedBlacklisted = Boolean(
-    settings.selectedStudent &&
-      settings.blackListedStudents.includes(settings.selectedStudent.username)
-  );
-
+  function begin(title, description, path, payload, exit = false) {
+    setError('');
+    setConfirm({ title, description, path, payload, exit });
+  }
+  async function submit() {
+    if (busy) return;
+    setBusy(true);
+    const result = await api(
+      '/classroom/' + confirm.path,
+      'POST',
+      confirm.payload,
+    );
+    setBusy(false);
+    if (!result?.success)
+      return setError(
+        failure(result, 'We couldn’t make this change. Please try again.'),
+      );
+    if (confirm.exit) await router.replace('/groups');
+    else {
+      setConfirm(null);
+      reload();
+    }
+  }
+  function close() {
+    setConfirm(null);
+    setError('');
+  }
   return (
-    <>
-      <Head>
-        <title>Classroom Settings - CTFGuide</title>
-      </Head>
-      <StandardNav />
-
-      <div className="border-b border-neutral-800">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="flex h-14 items-center space-x-4">
-            <Link
-              href={`/groups/${settings.group}/home`}
-              className="text-neutral-400 transition-colors hover:text-white"
-            >
-              Home
-            </Link>
-            <Link
-              href={`/groups/${settings.group}/view-all-assignments`}
-              className="text-neutral-400 transition-colors hover:text-white"
-            >
-              Assignments
-            </Link>
-            <Link
-              href={`/groups/${settings.group}/gradebook`}
-              className="text-neutral-400 transition-colors hover:text-white"
-            >
-              Gradebook
-            </Link>
-            <Link
-              href={`/groups/${settings.group}/settings`}
-              className="text-neutral-400 transition-colors hover:text-white"
-            >
-              Settings
-            </Link>
-          </div>
-        </div>
-      </div>
-
-      <Loader isLoad={settings.loadingAuth} />
-
-      {!settings.loadingAuth && (
-        <div id="general">
-          <div className="mx-auto flex max-w-6xl">
-            <div className="flex-1 xl:overflow-y-auto">
-              <div className="max-w-4.5xl mx-auto px-4 py-10 sm:px-6 lg:px-8 lg:py-12">
-                <div className="flex">
-                  <h1 className="text-3xl font-bold tracking-tight text-white">
-                    Classroom Settings
-                  </h1>
-                  <div className="ml-auto">
-                    <Link
-                      href={`/groups/${settings.classCode}/home`}
-                      className="rounded-lg bg-blue-600 px-2 py-1 text-white hover:bg-blue-600/50"
-                      style={{ fontSize: '15px' }}
-                    >
-                      <i className="fa fa-arrow-left text-white" aria-hidden="true" /> Back
-                    </Link>
-                  </div>
-                </div>
-
-                <div className="mt-6 space-y-8">
-                  <ClassroomSettingsForm
-                    classCode={settings.classCode}
-                    numberOfSeats={settings.numberOfSeats}
-                    onNumberOfSeatsChange={settings.setNumberOfSeats}
-                    nameOfClassroom={settings.nameOfClassroom}
-                    onNameOfClassroomChange={settings.setNameOfClassroom}
-                    isOpen={settings.isOpen}
-                    onIsOpenChange={settings.setIsOpen}
-                    emailDomain={settings.emailDomain}
-                    onEmailDomainChange={settings.setEmailDomain}
-                    inviteEmail={settings.inviteEmail}
-                    onInviteEmailChange={settings.setInviteEmail}
-                    onInviteLink={settings.handleInviteLink}
-                    inviteActivated={settings.inviteActivated}
-                    inviteLink={settings.inviteLink}
-                    description={settings.description}
-                    onDescriptionChange={settings.setDescription}
-                    searchInput={settings.searchInput}
-                    onSearchInputChange={settings.setSearchInput}
-                    filteredStudents={settings.filteredStudents}
-                    blackListedStudents={settings.blackListedStudents}
-                    selectedStudent={settings.selectedStudent}
-                    onSelectStudent={settings.setSelectedStudent}
-                    onCopyValue={settings.copyValue}
-                  />
-
-                  <ClassroomConfirmDialog
-                    open={settings.showOverlay}
-                    onClose={settings.setShowOverlay}
-                    message={settings.confirmMessage}
-                    loading={settings.loading}
-                    onConfirm={settings.handleConfirmClick}
-                  />
-
-                  <button
-                    type="button"
-                    onClick={() => settings.openConfirm('save')}
-                    className="inline-flex justify-center rounded-md bg-blue-600 px-3 py-2 text-sm font-semibold text-white shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
-                  >
-                    Save
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => settings.openConfirm('blacklist')}
-                    style={{
-                      marginLeft: '25%',
-                      opacity: settings.selectedStudent === null ? 0.5 : 1,
-                    }}
-                    disabled={settings.selectedStudent === null}
-                    className="ml-4 rounded-lg bg-pink-600 px-2 py-1 text-white hover:bg-pink-600/50"
-                  >
-                    {isSelectedBlacklisted ? 'unblacklist' : 'Blacklist'}{' '}
-                    {settings.selectedStudent ? settings.selectedStudent.username : 'student'}
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => settings.openConfirm('leave')}
-                    className="ml-4 rounded-lg bg-yellow-600 px-2 py-1 text-white hover:bg-yellow-600/50"
-                  >
-                    Leave class
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => settings.openConfirm('delete')}
-                    className="ml-4 rounded-lg bg-red-600 px-2 py-1 text-white hover:bg-red-600/50"
-                  >
-                    Delete class
-                  </button>
-                </div>
+    <div className={`${s.narrow} ${s.stack}`}>
+      <h1>Class settings</h1>
+      {isTeacher && (
+        <>
+          <form className={`${s.panel} ${s.body} ${s.form}`} onSubmit={save}>
+            <ClassroomFields classroom={classroom} />
+            {error && !confirm && (
+              <p role="alert" className={s.error}>
+                {error}
+              </p>
+            )}
+            <div className={s.actionBar}>
+              <div className={s.bar}>
+                Class code <code>{classCode}</code>{' '}
+                <CopyButton label="Copy code" value={classCode} />
               </div>
+              <button className={s.primary} disabled={busy}>
+                {busy ? 'Saving…' : 'Save changes'}
+              </button>
+            </div>
+          </form>
+          <section className={s.panel}>
+            <div className={s.panelHead}>
+              <h2>Enrollment</h2>
+              <InviteTeacher classCode={classCode} />
+            </div>
+            {members.length > 0 || search ? (
+              <>
+                <div className={s.row}>
+                  <input
+                    className={s.search}
+                    aria-label="Search students"
+                    type="search"
+                    placeholder="Find a student by username"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                  />
+                </div>
+                {members.length === 0 && (
+                  <p className={s.empty}>No matching students.</p>
+                )}
+                {members.map((username) => {
+                  const blocked = blackList.includes(username);
+                  return (
+                    <div key={username} className={s.row}>
+                      <div>
+                        @{username}
+                        {blocked && <p className={s.muted}>Blocked</p>}
+                      </div>
+                      <button
+                        className={blocked ? s.action : s.danger}
+                        onClick={() =>
+                          begin(
+                            blocked ? 'Unblock student' : 'Remove student',
+                            blocked
+                              ? `Allow ${username} to join the class again?`
+                              : `Remove ${username} from this class and prevent them from rejoining until you unblock them?`,
+                            blocked ? 'unBlackListStudent' : 'blackListStudent',
+                            { username, classroomId },
+                          )
+                        }
+                      >
+                        {blocked ? 'Unblock' : 'Remove'}
+                      </button>
+                    </div>
+                  );
+                })}
+              </>
+            ) : (
+              <p className={s.empty}>No students enrolled.</p>
+            )}
+          </section>
+        </>
+      )}
+      <section className={`${s.panel} ${s.body} ${s.stack}`}>
+        <h2>{isTeacher ? 'Manage classroom' : 'Membership'}</h2>
+        {!canLeave && (
+          <p className={s.muted}>
+            Invite another teacher before leaving this classroom.
+          </p>
+        )}
+        <div className={s.tools}>
+          {canLeave && (
+            <button
+              className={s.danger}
+              onClick={() =>
+                begin(
+                  'Leave class',
+                  `You’ll lose access to ${classroom.name} and its assignments.`,
+                  'leave',
+                  { classroomId, isTeacher },
+                  true,
+                )
+              }
+            >
+              Leave class
+            </button>
+          )}
+          {isTeacher && (
+            <button
+              className={s.danger}
+              onClick={() =>
+                begin(
+                  'Delete class',
+                  `Permanently delete ${classroom.name}, including assignments, submissions, and grades? This cannot be undone.`,
+                  'remove',
+                  { classroomId, classCode },
+                  true,
+                )
+              }
+            >
+              Delete class
+            </button>
+          )}
+        </div>
+      </section>
+      {confirm && (
+        <Modal title={confirm.title} onClose={close} busy={busy}>
+          <div className={s.form}>
+            <p>{confirm.description}</p>
+            {error && (
+              <p role="alert" className={s.error}>
+                {error}
+              </p>
+            )}
+            <div className={s.actionBar}>
+              <button className={s.action} disabled={busy} onClick={close}>
+                Cancel
+              </button>
+              <button disabled={busy} className={s.danger} onClick={submit}>
+                {confirm.title}
+              </button>
             </div>
           </div>
-          <Footer />
-        </div>
+        </Modal>
       )}
+    </div>
+  );
+}
 
-      <ToastContainer
-        position="bottom-right"
-        autoClose={5000}
-        hideProgressBar={false}
-        newestOnTop={false}
-        closeOnClick
-        rtl={false}
-        pauseOnFocusLoss
-        draggable
-        pauseOnHover
-        theme="dark"
-      />
-    </>
+export default function ClassroomSettings() {
+  return (
+    <ClassroomPage title="Settings">
+      {(props) => <Settings {...props} />}
+    </ClassroomPage>
   );
 }

@@ -1,46 +1,39 @@
-const baseUrl = process.env.NEXT_PUBLIC_FRONTEND_URL;
+import Link from 'next/link';
 import { useRouter } from 'next/router';
-const ClassroomNav = ({ classCode }) => {
-  const router = useRouter();
-  return (
-    <div className="flex">
-      <div className="hidden md:ml-6 md:flex ">
-        {/* Current: "border-blue-500 text-white", Default: "border-transparent text-gray-300 hover:font-bold" */}
-        <button
-          onClick={() => {
-            router.push(`/groups/${classCode}/home`);
-          }}
-          className="ml-2 inline-flex items-center border-b-2 border-transparent px-4 pt-1 text-sm font-medium text-gray-300 hover:font-bold hover:text-gray-200 "
-        >
-          Home
-        </button>
-        <button
-          onClick={() => {
-            router.push(`/groups/${classCode}/view-all-assignments`);
-          }}
-          className="inline-flex items-center border-b-2 border-transparent px-4 pt-1 text-sm font-medium text-gray-300 hover:font-bold hover:text-gray-200"
-        >
-          Assignments
-        </button>
-        <button
-          onClick={() =>
-            router.push(`/groups/${classCode}/gradebook`)
-          }
-          className=" inline-flex items-center border-b-2 border-transparent px-4 pt-1 text-sm font-medium text-gray-300 hover:font-bold hover:text-gray-200"
-        >
-          Gradebook
-        </button>
-        <button
-          onClick={() =>
-            router.push(`/groups/${classCode}/settings`)
-          }
-          className=" inline-flex items-center border-b-2 border-transparent px-4 pt-1 text-sm font-medium text-gray-300 hover:font-bold hover:text-gray-200"
-        >
-          Settings
-        </button>
-      </div>
-    </div>
-  );
-};
+import s from './Classroom.module.css';
 
-export default ClassroomNav;
+export default function ClassroomNav({ classCode, isTeacher = true }) {
+  const { pathname } = useRouter();
+  if (!classCode) return null;
+  const links = [
+    ['home', 'Overview'],
+    ['view-all-assignments', 'Assignments'],
+    isTeacher ? ['gradebook', 'Gradebook'] : ['student-gradebook', 'Grades'],
+    ['view-all-announcements', 'Posts'],
+    ['view-all-members', 'People'],
+    ['settings', 'Settings'],
+  ];
+  const assignment =
+    pathname.startsWith('/assignments/') ||
+    pathname.includes('/edit-assignment/') ||
+    pathname.endsWith('/new-assignment');
+  return (
+    <nav aria-label="Classroom" className={s.nav}>
+      {links.map(([path, label]) => (
+        <Link
+          key={path}
+          href={`/groups/${encodeURIComponent(classCode)}/${path}`}
+          aria-current={
+            pathname.endsWith('/' + path) ||
+            (path.endsWith('gradebook') && pathname.endsWith('gradebook')) ||
+            (assignment && path === 'view-all-assignments')
+              ? 'page'
+              : undefined
+          }
+        >
+          {label}
+        </Link>
+      ))}
+    </nav>
+  );
+}

@@ -1,123 +1,100 @@
 import { safeJsonParse } from '@/utils/formatters';
 
-export const LANGUAGE_CONFIG = {
-  python: {
-    icon: 'fab fa-python',
-    name: 'Python',
-    monacoLang: 'python',
-  },
-  javascript: {
-    icon: 'fab fa-js',
-    name: 'JavaScript',
-    monacoLang: 'javascript',
-  },
-  cpp: {
-    icon: 'fas fa-code',
-    name: 'C++',
-    monacoLang: 'cpp',
-  },
-  bash: {
-    icon: 'fas fa-terminal',
-    name: 'Bash',
-    monacoLang: 'shell',
-  },
-  shell: {
-    icon: 'fas fa-terminal',
-    name: 'Shell Script',
-    monacoLang: 'shell',
-  },
+export const LANGUAGES = {
+  python: 'Python',
+  javascript: 'JavaScript',
+  cpp: 'C++',
+  bash: 'Bash',
+  shell: 'Shell script',
 };
 
-export const MARKDOWN_TOOLS = [
-  { id: 'bold', label: 'Bold', markdown: '**bold text**' },
-  { id: 'italic', label: 'Italic', markdown: '*italic text*' },
-  { id: 'heading', label: 'Heading', markdown: '# Heading' },
-  { id: 'link', label: 'Link', markdown: '[link text](url)' },
-  { id: 'code', label: 'Code block', markdown: '```\ncode block\n```' },
-];
+export const CATEGORIES = {
+  GENERAL: 'General',
+  PROGRAMMING: 'Programming',
+  CYBERSECURITY: 'Cybersecurity',
+  NETWORKING: 'Networking',
+};
 
-export const COMPONENT_MENU_ITEMS = [
-  { type: 'markdown', label: 'markdown', icon: 'markdown' },
-  { type: 'multiple-choice', label: 'multiple choice', icon: 'list-ul' },
-  { type: 'code', label: 'code', icon: 'code' },
-];
+export const BLOCKS = {
+  markdown: 'Text',
+  'multiple-choice': 'Multiple choice',
+  code: 'Code',
+};
 
-export const PUBLISH_ORBIT_DOTS = [
-  { id: 'orbit-dot-0', index: 0 },
-  { id: 'orbit-dot-1', index: 1 },
-  { id: 'orbit-dot-2', index: 2 },
-  { id: 'orbit-dot-3', index: 3 },
-  { id: 'orbit-dot-4', index: 4 },
-  { id: 'orbit-dot-5', index: 5 },
-];
-
-export function getDefaultConfig(type) {
-  switch (type) {
-    case 'markdown':
-      return { preview: false };
-    case 'multiple-choice':
-      return { options: [], correctAnswer: null };
-    case 'code':
-      return { language: 'python', testCases: [] };
-    default:
-      return {};
-  }
+export function newBlock(type) {
+  let config = {};
+  if (type === 'multiple-choice') config = { options: ['', ''], correctAnswer: null };
+  if (type === 'code') config = { language: 'python', testCases: [] };
+  return { id: crypto.randomUUID(), type, content: '', config };
 }
 
-export function parseInitialPages(initialLesson) {
-  if (initialLesson?.content) {
-    const parsed =
-      typeof initialLesson.content === 'string'
-        ? safeJsonParse(initialLesson.content, null)
-        : initialLesson.content;
-    if (Array.isArray(parsed) && parsed.length > 0) {
-      return parsed;
-    }
-  }
-  return [{ id: Date.now(), title: 'Page 1', components: [] }];
+export function blankModule() {
+  return {
+    title: '', description: '', category: 'GENERAL',
+    pages: [{ id: 'first', title: 'Page 1', components: [] }],
+  };
 }
 
-export function parseLoadedComponents(rawJson) {
-  const parsed = safeJsonParse(rawJson, null);
-  if (!Array.isArray(parsed)) {
-    throw new Error('JSON must be an array of components');
-  }
-  parsed.forEach((comp) => {
-    if (!comp?.type || !comp?.id) {
-      throw new Error('Each component must have type and id fields');
-    }
-  });
+function array(value, message) {
+  const parsed = typeof value === 'string' ? safeJsonParse(value, null) : value;
+  if (!Array.isArray(parsed)) throw new Error(message);
   return parsed;
 }
 
-export function parseImportedProject(rawJson) {
-  const parsed = safeJsonParse(rawJson, null);
-  if (!parsed?.pages || !Array.isArray(parsed.pages)) {
-    throw new Error('Invalid project format: missing pages array');
+function readBlock(block) {
+  if (!Object.hasOwn(BLOCKS, block?.type) || typeof block?.type !== 'string') {
+    throw new Error('Each block must be text, multiple choice, or code.');
   }
-  parsed.pages.forEach((page) => {
-    if (!page?.id || !page?.title || !Array.isArray(page.components)) {
-      throw new Error('Invalid page format');
+  const result = newBlock(block.type);
+  if (block.content != null && typeof block.content !== 'string') {
+    throw new Error('Block content must be text.');
+  }
+  result.content = block.content || '';
+  const { options, correctAnswer, language, testCases } = block.config || {};
+  if (block.type === 'multiple-choice') {
+    if (options != null && (!Array.isArray(options) || options.some(item => typeof item !== 'string'))) {
+      throw new Error('Each choice must be text.');
     }
-  });
-  return parsed.pages;
+    result.config.options = options || [];
+    if (Number.isInteger(correctAnswer) && correctAnswer >= 0 && correctAnswer < result.config.options.length) {
+      result.config.correctAnswer = correctAnswer;
+    }
+  }
+  if (block.type === 'code') {
+    if (typeof language === 'string' && language) result.config.language = language;
+    if (Array.isArray(testCases)) result.config.testCases = testCases;
+  }
+  return result;
 }
 
-export function downloadProjectJson(pages) {
-  const projectData = {
-    pages,
-    version: '1.0',
-    exportedAt: new Date().toISOString(),
+// Only editable fields enter the document. The route and server own the
+// module ID, author, and status. Page and block IDs are local to this session.
+export function readModule(source) {
+  const value = typeof source === 'string' ? safeJsonParse(source, null) : source;
+  const pages = array(value?.content || value?.pages, 'Choose a module JSON file with a pages array.');
+  if (!pages.length) throw new Error('The module must include at least one page.');
+  return {
+    title: typeof value.title === 'string' ? value.title : '',
+    description: typeof value.description === 'string' ? value.description : '',
+    category: typeof value.category === 'string' && value.category.trim() ? value.category : 'GENERAL',
+    pages: pages.map((page, index) => {
+      const blocks = array(page?.components ?? page?.content, 'Page ' + (index + 1) + ' is missing its blocks.');
+      return {
+        id: crypto.randomUUID(),
+        title: typeof page.title === 'string' && page.title.trim() ? page.title : 'Page ' + (index + 1),
+        components: blocks.map(readBlock),
+      };
+    }),
   };
-  const blob = new Blob([JSON.stringify(projectData, null, 2)], {
-    type: 'application/json',
-  });
+}
+
+export function downloadProjectJson(documentData) {
+  const file = { ...documentData, version: '1.0', exportedAt: new Date().toISOString() };
+  const blob = new Blob([JSON.stringify(file, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = `ctfguide-project-${Date.now()}.json`;
-  document.body.appendChild(link);
+  link.download = 'ctfguide-module-' + Date.now() + '.json';
   link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

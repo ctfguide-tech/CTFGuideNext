@@ -1,242 +1,64 @@
 import Head from 'next/head';
-import { Footer } from '@/components/Footer';
-import { Header } from '@/components/Header';
+import { useContext } from 'react';
+import { Context } from '@/context';
+import { HomeHeader, HomeFooter } from '@/components/home/HomeLayout';
+import home from '@/components/home/Home.module.css';
+import styles from '@/components/home/Story.module.css';
 
-const TEAM_MEMBERS = [
-  {
-    personName: 'Pranav Ramesh',
-    position: 'Founder, CEO',
-    image: '../pranavCTF.jpeg',
-    width: '200',
-    height: '200',
-    bio: "Pranav comes from a competitive cyber background, winning respected CTF's like UD's Bluehen CTF. Pranav has advocated for widespread cybersecurity education in highschools and universities; he started the first cyber student org in Garnet Valley.",
-  },
-  {
-    personName: 'Abhi Byreddy',
-    position: 'Co-Founder',
-    image: '../mish.jpg',
-    width: '200',
-    height: '200',
-    bio: "Abhi is an engineer that comes from an architectural background that focuses on cloud infrastructure and systems. He seeks to lead the CTFGuide team towards their goals with his experience in the stack and in management. He currently studies Computer Science at Penn State.\n",
-  },
-  {
-    personName: 'Jiaming Wang',
-    position: 'Software Engineer',
-    image: '../mish.jpg',
-    width: '200',
-    height: '200',
-    bio: 'From leading a robotics team to participating in reverse engineering challenges, Jiaming has picked up a diverse set of skills to bring to CTFGuide. Currently studying electrical engineering and computer science, he is always up for new experiences.',
-  },
-  {
-    personName: 'Mish Adelanwa',
-    position: 'Advisor',
-    image: '../mish.jpg',
-    width: '200',
-    height: '200',
-    bio: 'Mishael Adelanwa, a current Bunton-Waller fellow at Penn State University and an innovative investor with an eye for emerging technologies, invested in CTFGuide in a Pre Seed Round in January 2023. Adept at identifying and supporting promising ventures, Mishael brings expertise and curiosity to the world of blockchain technology and cybersecurity.',
-  },
-  {
-    personName: 'David Youm',
-    position: 'Software Engineer',
-    image: '../mish.jpg',
-    width: '200',
-    height: '200',
-    bio: "Almond Force is a team dedicated to providing the cyber security and IT community with training on different platforms and events such as CTFs, Hack the Box, TryHackMe, and more! The team's founder is Almond Milk, and we strive to grow enough to where we can release content as our full-time career.",
-  },
-];
+export default function About() {
+  const { username } = useContext(Context);
 
-const JOB_LISTINGS = [
-  {
-    team: 'Executive Team',
-    position: 'Full-Time',
-    roleName: 'Chief Financial Officer',
-    listingPosted: 'Feb 8th',
-    type: 'Remote',
-  },
-  {
-    team: 'Frontend Team',
-    position: 'Part-Time',
-    roleName: 'Project Manager',
-    listingPosted: 'Feb 8th',
-    type: 'Remote',
-  },
-  {
-    team: 'Frontend Team',
-    position: 'Full-Time',
-    roleName: 'Frontend Developer',
-    listingPosted: 'Feb 11th',
-    type: 'Remote',
-  },
-  {
-    team: 'Backend Team',
-    position: 'Full-Time',
-    roleName: 'Backend Developer',
-    listingPosted: 'Feb 11th',
-    type: 'Remote',
-  },
-];
-
-const PARTNERS = [
-  {
-    name: 'STiBaRC',
-    badge: 'Compute',
-    description:
-      'STiBaRC is a  social media platform created by Joshua Herron, initially started as a joke and a gift to a friend. It has since expanded to include features like a messenger, livestreaming service, record label, and ad system .',
-    url: 'https://stibarc.com',
-  },
-  {
-    name: 'PSU Web Dev Club',
-    badge: 'Compute',
-    description:
-      'The Penn State Web Dev Club is a student-run organization at Penn State University that focuses on building a community for web development enthusiasts.',
-    url: 'https://psuwebdev.org/',
-  },
-  {
-    name: 'Penn State University',
-    badge: 'Capital',
-    description:
-      'Penn State University is a public research university in State College, Pennsylvania. It is the flagship institution of the Pennsylvania State System of Higher Education.',
-    url: 'https://www.psu.edu/',
-  },
-  {
-    name: 'Bullmont Capital',
-    badge: 'Capital',
-    description:
-      'Bullmont Capital is a venture capital firm that invests in early-stage startups.',
-    url: 'https://bullmontcapital.com/',
-  },
-];
-
-export default function Careers() {
   return (
-    <>
+    <div className={`${home.page} ${styles.page}`}>
       <Head>
-        <title>Careers - CTFGuide</title>
+        <title>About CTFGuide</title>
         <meta
           name="description"
-          content="Cybersecurity made easy for everyone"
+          content="Pranav Ramesh started CTFGuide in high school in 2019. Read how it grew and meet the people who helped build it."
         />
       </Head>
-
-      <Header />
-      <main>
-        <div
-          className="bg-cover bg-center"
-          style={{
-            backgroundImage:
-              "url('https://formlabs-media.formlabs.com/filer_public_thumbnails/filer_public/67/16/67160d62-3040-4c77-9eca-a0be6bfa919a/pennstate_render_exterior.jpg__1354x0_q85_subsampling-2.jpg')",
-          }}
-        >
-          <div className="py-12 sm:py-20 w-full text-left bg-black bg-opacity-70">
-            <div className="max-w-7xl mx-auto px-4">
-              <p className="text-3xl sm:text-4xl font-bold text-white">
-                About
-                <span className="mt-2 text-3xl sm:text-4xl text-blue-600 font-bold tracking-tight">
-                  &nbsp;CTFGuide
-                </span>
-              </p>
-              <p className="mt-1 text-lg sm:text-xl text-white">
-                The company that&apos;s building the modern cybersecurity upskilling platform.
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div className="max-w-6xl w-full sm:px-2 px-4 mx-auto text-white mt-10 grid lg:grid-cols-6 grid-cols-1 sm:gap-x-8 gap-0">
-          <div className="sm:col-span-2 md:col-span-2 lg:col-span-4 xl:col-span-4">
-            <h1 className="text-2xl font-bold text-blue-500 mb-6">Our Team</h1>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {TEAM_MEMBERS.map((member) => (
-                <div key={member.personName} className="bg-neutral-800 p-6 ">
-                  <div>
-                    <h3 className="text-xl font-semibold">{member.personName}</h3>
-                    <p className="text-blue-500 text-sm mt-1">{member.position}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            <h1 className="text-2xl font-bold text-blue-500 mt-12 mb-6">Working with us</h1>
-            <p className="text-gray-300 leading-relaxed">
-              We&apos;re all about open, collaborative, and inclusive culture. We believe in learning from each other and the power of community.
-              <br />
-              <br />
-              Our team? Learners, not know-it-alls. We&apos;re after people who want to grow, not those who think they&apos;ve got it all figured out.
-            </p>
-
-            <h1 className="text-2xl font-bold text-blue-500 mt-12 mb-6">Support and community</h1>
-            <p className="text-gray-300 leading-relaxed">
-              CTFGuide is supported by our university, generous community contributors, and early believers who see the value in making cybersecurity accessible.
-            </p>
-
-            <h1 className="text-2xl font-bold text-blue-500 mt-12 mb-6">Open Positions</h1>
-            <p className="text-sm text-gray-300 mb-6">
-              Applications require you to login with your Google account. You can also email your resume to staff@ctfguide.com.
-            </p>
-
-            <div className="space-y-4">
-              {JOB_LISTINGS.map((listing) => (
-                <div
-                  key={`${listing.team}-${listing.roleName}`}
-                  className="bg-neutral-800 p-6  flex justify-between items-center"
-                >
-                  <div className="flex flex-col">
-                    <h3 className="text-xl font-semibold">{listing.roleName}</h3>
-                    <div className="flex space-x-4 mt-1">
-                      <span className="text-sm text-gray-300">{listing.team}</span>
-                      <span className="text-sm text-gray-300">•</span>
-                      <span className="text-sm text-gray-300">{listing.position}</span>
-                      <span className="text-sm text-gray-300">•</span>
-                      <span className="text-sm text-gray-300">{listing.type}</span>
-                    </div>
-                  </div>
-                  <a
-                    href="https://forms.gle/AQrnizsKoyoG6Y1T7"
-                    className="bg-blue-700 hover:bg-blue-600 transition-colors duration-100 px-6 py-2  text-sm"
-                  >
-                    Apply
-                  </a>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="col-span-2 w-full mt-10 lg:mt-0 lg:col-span-2">
-            <div className="w-full">
-              <p className="text-2xl font-bold text-blue-500 mb-6">Sponsors &amp; Partners</p>
-
-              {PARTNERS.map((partner, idx) => (
-                <div
-                  key={partner.name}
-                  className={`w-full bg-neutral-800 p-6 ${idx > 0 ? 'mt-4' : ''}`}
-                >
-                  <div className="flex flex-col space-y-3">
-                    <div className="flex items-center justify-between">
-                      <h3 className="text-xl font-semibold">{partner.name}</h3>
-                      <span className="text-white bg-blue-700 px-3 py-1 text-sm">
-                        {partner.badge}
-                      </span>
-                    </div>
-                    <p className="text-gray-300 text-sm leading-relaxed">
-                      {partner.description}
-                    </p>
-                    <a
-                      href={partner.url}
-                      className="text-blue-500 hover:text-blue-600 transition-colors duration-100"
-                    >
-                      {partner.url}
-                    </a>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
+      <HomeHeader signedIn={Boolean(username)} about />
+      <main className={styles.story}>
+        <article>
+          <h1>About CTFGuide</h1>
+          <p className={styles.byline}>A note from Pranav Ramesh</p>
+          <p>
+            I started CTFGuide in 2019, when I was still in high school. It’s
+            been amazing to watch it grow and see what people do here, from
+            solving their first challenge to writing one of their own.
+          </p>
+          <p>
+            Along the way, we received funding from Penn State and Bullmont
+            Capital. I’m grateful for that early support and for everyone who
+            helped build CTFGuide.
+          </p>
+          <p>
+            These days, CTFGuide is free to use. I work on it in my spare time
+            because it’s fun, and because I want to keep the spirit of cyber
+            alive.
+          </p>
+          <p>Thanks for being part of it.</p>
+        </article>
+        <aside aria-label="Contributors">
+          <section>
+            <h2>Current developer</h2>
+            <p>Pranav Ramesh</p>
+          </section>
+          <section>
+            <h2>Former developers</h2>
+            <ul>
+              <li>Abhi Byreddy</li>
+              <li>Jiaming Wang</li>
+              <li>David Youm</li>
+            </ul>
+          </section>
+          <section>
+            <h2>Former advisor</h2>
+            <p>Mish Adelanwa</p>
+          </section>
+        </aside>
       </main>
-
-      <div className="flex h-[12vh] w-full grow basis-0"></div>
-
-      <Footer />
-    </>
+      <HomeFooter />
+    </div>
   );
 }

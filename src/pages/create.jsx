@@ -1,114 +1,153 @@
-import Head from 'next/head';
-import { ToastContainer } from 'react-toastify';
-import 'react-toastify/dist/ReactToastify.css';
-import { StandardNav } from '@/components/StandardNav';
-import { Footer } from '@/components/Footer';
-import Menu from '@/components/editor/Menu';
+import Link from 'next/link';
+import { useRouter } from 'next/router';
+import { useState } from 'react';
+import {
+  Eye,
+  Flag,
+  MousePointerClick,
+  Plus,
+  Server,
+  Trophy,
+} from 'lucide-react';
+import { Switch } from '@headlessui/react';
 import { useCreatorStudio } from '@/components/extracted/shard-05/useCreatorStudio';
-import {
-  CreatorStatsOverview,
-  CreatorStudioBanner,
-  CreatorSubNav,
-} from '@/components/extracted/shard-05/CreatorStudioHeader';
 import CreatorContentGrid from '@/components/extracted/shard-05/CreatorContentGrid';
-import {
-  CreatorModeConfirmDialog,
-  TutorialVideoDialog,
-} from '@/components/extracted/shard-05/CreatorStudioDialogs';
+import { StudioLayout, Notice } from '@/components/create/StudioLayout';
+import Menu from '@/components/editor/Menu';
+import s from '@/components/create/Studio.module.css';
+
+const statsLabels = [
+  ['challengesCreated', 'Challenges', Flag],
+  ['challengeViews', 'Views', Eye],
+  ['challengeAttempts', 'Attempts', MousePointerClick],
+  ['challengeSolves', 'Solves', Trophy],
+];
+const views = [
+  ['challenges', 'Challenges', 'New challenge', '/create/new'],
+  ['modules', 'Modules', 'New module', '/create/learn/editor?new=1'],
+  ['writeups', 'Writeups', 'New writeup'],
+];
 
 export default function Create() {
   const {
-    challengeState,
-    challenges,
-    isCreating,
-    setIsCreating,
-    moduleState,
-    modules,
-    writeupState,
-    setWriteupState,
-    writeups,
     stats,
-    solvedChallenges,
-    creatorMode,
-    isEnableModalOpen,
-    setIsEnableModalOpen,
-    isDisableModalOpen,
-    setIsDisableModalOpen,
-    isVideoModalOpen,
-    setIsVideoModalOpen,
-    currentVideo,
-    fetchChallenges,
-    fetchModules,
-    handleEnableCreatorMode,
-    handleDisableCreatorMode,
-    openTutorialVideo,
+    account,
+    enabled,
+    toggle,
+    updating,
+    modeError,
+    lists,
+    solved,
   } = useCreatorStudio();
-
+  const [creating, setCreating] = useState(false);
+  const { query } = useRouter();
+  const [type, , action, href] =
+    views.find(([key]) => key === query.tab) || views[0];
+  const success =
+    query.wdeleted === 'true'
+      ? 'Writeup deleted.'
+      : query.success === 'true'
+        ? 'Challenge submitted for review.'
+        : '';
   return (
-    <>
-      <Head>
-        <title>Creator Studio - CTFGuide</title>
-      </Head>
-      <StandardNav />
-      <main className="min-h-screen bg-gradient-to-b from-neutral-900/50 via-neutral-900/30 to-neutral-800/20 backdrop-blur-xl">
-        <CreatorSubNav />
-
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-          <CreatorStudioBanner
-            creatorMode={creatorMode}
-            onToggleCreatorMode={() =>
-              creatorMode ? setIsDisableModalOpen(true) : setIsEnableModalOpen(true)
-            }
-            onOpenTutorial={openTutorialVideo}
-          />
-
-          <CreatorStatsOverview stats={stats} />
-
-          <CreatorContentGrid
-            challengeState={challengeState}
-            challenges={challenges}
-            onSelectChallengeState={fetchChallenges}
-            moduleState={moduleState}
-            modules={modules}
-            onSelectModuleState={fetchModules}
-            writeupState={writeupState}
-            writeups={writeups}
-            onSelectWriteupState={setWriteupState}
-            onNewWriteup={() => setIsCreating(true)}
-          />
+    <StudioLayout title="Creator Studio">
+      <div className={s.heading}>
+        <div>
+          <h1>Creator Studio</h1>
+          <p className={s.sub}>
+            Manage your challenges, learning modules, and writeups.
+          </p>
         </div>
-      </main>
-      <Footer />
-
-      <Menu open={isCreating} setOpen={setIsCreating} solvedChallenges={solvedChallenges} />
-      <ToastContainer position="bottom-right" theme="dark" />
-
-      <CreatorModeConfirmDialog
-        open={isEnableModalOpen}
-        onClose={() => setIsEnableModalOpen(false)}
-        title="Enable Creator Mode"
-        description="Are you sure you want to enable creator mode? This will allow you to see metrics on challenges."
-        confirmLabel="Enable"
-        confirmClassName="inline-flex justify-center rounded-lg border border-transparent bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 focus:outline-none"
-        onConfirm={handleEnableCreatorMode}
-      />
-
-      <CreatorModeConfirmDialog
-        open={isDisableModalOpen}
-        onClose={() => setIsDisableModalOpen(false)}
-        title="Disable Creator Mode"
-        description="Are you sure you want to disable creator mode? You won't be able to create new content until you enable it again."
-        confirmLabel="Disable"
-        confirmClassName="inline-flex justify-center rounded-lg border border-transparent bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 focus:outline-none"
-        onConfirm={handleDisableCreatorMode}
-      />
-
-      <TutorialVideoDialog
-        open={isVideoModalOpen}
-        onClose={() => setIsVideoModalOpen(false)}
-        title={currentVideo.title}
-        videoId={currentVideo.videoId}
-      />
-    </>
+        <div className={s.actions}>
+          <Link href="/create/compute" className={s.button}>
+            <Server size={17} aria-hidden /> Containers
+          </Link>
+          {href ? (
+            <Link className={s.primary} href={href}>
+              <Plus size={18} aria-hidden />
+              {action}
+            </Link>
+          ) : (
+            <button className={s.primary} onClick={() => setCreating(true)}>
+              <Plus size={18} aria-hidden />
+              {action}
+            </button>
+          )}
+        </div>
+      </div>
+      {success && (
+        <p role="status" className={s.success}>
+          {success}
+        </p>
+      )}
+      {stats.error ? (
+        <Notice retry={stats.retry}>Couldn’t load challenge statistics.</Notice>
+      ) : (
+        <dl className={s.stats} aria-label="Challenge statistics">
+          {statsLabels.map(([key, label, Icon]) => (
+            <div key={key}>
+              <dt>
+                <Icon size={17} aria-hidden />
+                {label}
+              </dt>
+              <dd>{stats.data?.[key]?.toLocaleString('en-US') ?? '—'}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      <nav aria-label="Your content" className={s.tabs}>
+        {views.map(([key, label]) => (
+          <Link
+            key={key}
+            href={key === 'challenges' ? '/create' : '/create?tab=' + key}
+            shallow
+            scroll={false}
+            aria-current={type === key ? 'page' : undefined}
+          >
+            {label}{' '}
+            {Array.isArray(lists[key].data) && (
+              <span>{lists[key].data.length}</span>
+            )}
+          </Link>
+        ))}
+      </nav>
+      <CreatorContentGrid key={type} resource={lists[type]} type={type} />
+      <div id="creator-mode" className={s.preference}>
+        <div>
+          <h2>Creator mode</h2>
+          <p className={s.sub}>Show performance insights on challenge pages.</p>
+          {modeError && (
+            <p role="alert" className={s.error}>
+              {modeError}
+            </p>
+          )}
+        </div>
+        {account.error ? (
+          <button className={s.link} onClick={account.retry}>
+            Retry
+          </button>
+        ) : (
+          <Switch
+            checked={enabled}
+            onChange={toggle}
+            disabled={!account.data || updating}
+            className={s.switch}
+            aria-label="Creator mode"
+          >
+            <span />
+          </Switch>
+        )}
+      </div>
+      {creating && (
+        <Menu
+          open
+          setOpen={setCreating}
+          solvedChallenges={solved.data}
+          loading={solved.loading}
+          failed={solved.error}
+          retry={solved.retry}
+        />
+      )}
+    </StudioLayout>
   );
 }

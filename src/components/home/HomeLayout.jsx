@@ -2,7 +2,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import styles from './Home.module.css';
 
-export function HomeHeader({ signedIn, education }) {
+export function HomeHeader({ signedIn, education, about }) {
   return (
     <header className={styles.header}>
       <nav aria-label="Main" className={styles.nav}>
@@ -25,7 +25,9 @@ export function HomeHeader({ signedIn, education }) {
             </>
           ) : (
             <>
-              <a href="#how-it-works">How it works</a>
+              <Link href={about ? '/#how-it-works' : '#how-it-works'}>
+                How it works
+              </Link>
               <Link href="/education">For educators</Link>
             </>
           )}
@@ -67,7 +69,7 @@ export function HomeFooter({ education }) {
         ) : (
           <Link href="/education">For educators</Link>
         )}
-        <Link href="/careers">Careers</Link>
+        <Link href="/careers">About</Link>
         <Link href="/privacy-policy">Privacy</Link>
         <Link href="/terms-of-service">Terms</Link>
       </nav>

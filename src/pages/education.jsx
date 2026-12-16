@@ -1,4 +1,5 @@
 import Head from 'next/head';
+import Image from 'next/image';
 import Link from 'next/link';
 import { useContext, useState } from 'react';
 import { ArrowRight, Check, ChevronDown, GraduationCap } from 'lucide-react';
@@ -9,6 +10,54 @@ import home from '@/components/home/Home.module.css';
 import styles from '@/components/home/Education.module.css';
 
 const semesterRate = 10;
+
+function SchoolLogos() {
+  return (
+    <ul className={styles.schools} aria-label="Schools and universities">
+      <li>
+        <Image
+          src="/schools/garnet-valley.webp"
+          width={54}
+          height={54}
+          alt=""
+          unoptimized
+        />
+        <span>
+          Garnet Valley
+          <br />
+          High School
+        </span>
+      </li>
+      <li>
+        <Image
+          src="/schools/dcts.jpg"
+          width={106}
+          height={66}
+          alt="Delaware County Technical Schools"
+          unoptimized
+        />
+      </li>
+      <li>
+        <Image
+          src="/schools/penn-state.svg"
+          width={184}
+          height={53}
+          alt="Pennsylvania State University"
+          unoptimized
+        />
+      </li>
+      <li>
+        <Image
+          src="/schools/uc-berkeley.svg"
+          width={205}
+          height={38}
+          alt="UC Berkeley"
+          unoptimized
+        />
+      </li>
+    </ul>
+  );
+}
 
 function Plan({ name, price, term, features }) {
   return (
@@ -116,6 +165,7 @@ export default function Education() {
           </div>
         </section>
         <div className={home.container}>
+          <SchoolLogos />
           <SecondaryFeatures />
           <section
             className={styles.section}

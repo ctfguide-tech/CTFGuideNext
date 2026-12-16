@@ -264,3 +264,75 @@
     font-size: 32px;
   }
 }
+
+.schools {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: center;
+  gap: 24px;
+  padding: 25px 32px;
+  border-block: 1px solid var(--line);
+  isolation: isolate;
+  background: var(--ink);
+}
+
+.schools li {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: white;
+  font:
+    700 20px/1.05 Georgia,
+    serif;
+  letter-spacing: -0.04em;
+}
+
+.schools img {
+  filter: brightness(0) invert(1);
+  max-width: 100%;
+  height: auto;
+}
+
+.schools li:first-child img {
+  max-width: 28%;
+  filter: grayscale(1) invert(1) brightness(1.5) contrast(1.8);
+}
+
+/* The DCTS print logo has a white background. Let the page show through. */
+.schools li:nth-child(2) img {
+  filter: grayscale(1) invert(1) brightness(2.6) contrast(1.9);
+  mix-blend-mode: screen;
+}
+
+.schools li:nth-child(3) img {
+  filter: grayscale(1) invert(1) brightness(1.6) contrast(1.8);
+}
+
+.schools + .section {
+  border-top: none;
+}
+
+@media (max-width: 1080px) {
+  .schools {
+    padding-inline: 20px;
+  }
+  .schools li {
+    font-size: 17px;
+  }
+}
+
+@media (max-width: 860px) {
+  .schools {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px 18px;
+    padding: 22px 5%;
+  }
+  .schools li {
+    gap: 6px;
+    font-size: clamp(12px, 3.5vw, 19px);
+  }
+  .schools li:nth-child(2) img {
+    max-width: 54%;
+  }
+}
