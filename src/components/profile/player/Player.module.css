@@ -55,7 +55,7 @@
 }
 .identity { overflow: hidden; }
 .cover {
-  position: relative; aspect-ratio: 6; max-height: 182px;
+  position: relative; width: 100%; aspect-ratio: 6;
   background-color: #11223d;
   background-image:
     linear-gradient(106deg, #0b1a33e0 10%, transparent 65%),
