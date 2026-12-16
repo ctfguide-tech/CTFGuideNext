@@ -1,7 +1,6 @@
-import { jwtDecode } from 'jwt-decode';
 import { toast } from 'react-toastify';
-import fileApi, { deleteFiles } from '@/utils/file-api';
-import request, { getCookie, hydrateAuthSession } from '@/utils/request';
+import { selectedAttachmentIds } from '@/utils/file-api';
+import request from '@/utils/request';
 
 export const DEFAULT_HINTS = [
   { id: 'hint-1', message: 'No hints set', penalty: 0 },
@@ -30,32 +29,7 @@ export async function submitChallengeUpdate({
   existingFiles,
   selectedFile,
 }) {
-  const cookie = (await hydrateAuthSession()) || getCookie();
-  if (!cookie) {
-    toast.error('Authentication session expired. Please log in again.');
-    return false;
-  }
-
-  const { id: token } = jwtDecode(cookie);
-  const fileIds = existingFiles.filter((f) => f.using).map((f) => f.fileId);
-  const idsToDelete = existingFiles.filter((f) => !f.using).map((f) => f.fileId);
-
-  if (idsToDelete.length > 0) {
-    const deleted = await deleteFiles(idsToDelete, token);
-    if (!deleted) {
-      toast.error('Something went wrong with the file upload');
-      return false;
-    }
-  }
-
-  if (selectedFile) {
-    const fileId = await fileApi(token, selectedFile);
-    if (fileId === null) {
-      toast.error('Something went wrong with the file upload');
-      return false;
-    }
-    fileIds.push(fileId);
-  }
+  const fileIds = await selectedAttachmentIds(existingFiles, selectedFile);
 
   const exConfig = existingConfig.replace('\n', ' && ');
   const nConfig = newConfig.replace('\n', ' && ');
@@ -80,5 +54,6 @@ export async function submitChallengeUpdate({
     window.location.href = '';
     return true;
   }
+  toast.error(data?.message || data?.error || 'Could not save the assignment.');
   return false;
 }

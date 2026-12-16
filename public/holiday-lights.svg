@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="264" height="24" viewBox="0 0 264 24">
+  <defs>
+    <filter id="glow" x="-100%" y="-100%" width="300%" height="300%">
+      <feGaussianBlur stdDeviation="3.75"/>
+    </filter>
+    <g id="bulb">
+      <circle cy="5" r="5.5" fill="currentColor" opacity=".34" filter="url(#glow)"/>
+      <path d="M-1.6 0h3.2v3h-3.2z" fill="#475569"/>
+      <ellipse cy="5" rx="2.1" ry="3.1" fill="currentColor"/>
+      <path d="M-.65 4v1" stroke="#fff" stroke-linecap="round" opacity=".8"/>
+    </g>
+  </defs>
+  <path d="M0 0Q66 10 132 0Q198 10 264 0" stroke="#64748b" stroke-opacity=".52" fill="none"/>
+  <g transform="translate(22 2.8) rotate(-9)" color="#ff8394"><use href="#bulb"/></g>
+  <g transform="translate(66 5) rotate(5)" color="#ffe297"><use href="#bulb"/></g>
+  <g transform="translate(110 2.8) rotate(10)" color="#65e5bb"><use href="#bulb"/></g>
+  <g transform="translate(154 2.8) rotate(-8)" color="#8ecaff"><use href="#bulb"/></g>
+  <g transform="translate(198 5) rotate(-4)" color="#ff92aa"><use href="#bulb"/></g>
+  <g transform="translate(242 2.8) rotate(8)" color="#ffe297"><use href="#bulb"/></g>
+</svg>

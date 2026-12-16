@@ -1,10 +1,10 @@
 import Head from 'next/head';
-import { useState, useContext } from 'react';
+import { useState } from 'react';
 import { useRouter } from 'next/router';
 import { toast } from 'react-toastify';
 import { StandardNav } from '@/components/StandardNav';
 import request from '@/utils/request';
-import { Context } from '@/context';
+import { MAX_FILE_BYTES } from '@/utils/file-api';
 import {
   ChallengeBreadcrumb,
   ChallengePreviewPanel,
@@ -29,7 +29,6 @@ const BREADCRUMB_PAGES = [
 ];
 
 export default function NewChallengePage() {
-  const { role } = useContext(Context);
   const router = useRouter();
   const [contentPreview, setContentPreview] = useState('');
   const [penalty, setPenalty] = useState([0, 0, 0]);
@@ -49,12 +48,11 @@ export default function NewChallengePage() {
   const selectedFile = uploadedFiles[0] || null;
 
   const uploadChallenge = async (fileId) => {
-    setSending(true);
     try {
       const nConfig = newConfig.replaceAll('\n', ' && ');
       const challengeInfo = {
         name: newChallengeName,
-        category: [category],
+        category,
         hints,
         penalty: penalty.map((p) => Number(p)),
         content: contentPreview,
@@ -75,16 +73,18 @@ export default function NewChallengePage() {
       if (data && data.success) {
         toast.success(data.message);
         router.push('/create');
+      } else {
+        toast.error(data?.message || data?.error || 'Could not save the challenge.');
       }
     } catch (err) {
       console.error('Error during challenge upload:', err);
       toast.error('An error occurred during challenge upload');
     }
-    setSending(false);
   };
 
   const sendToFileApi = async () => {
-    if (!validateChallengePenalties(penalty)) return;
+    if (sending || !validateChallengePenalties(penalty)) return;
+    setSending(true);
     try {
       const fileId = await uploadOptionalChallengeFile(selectedFile);
       if (fileId !== null) {
@@ -93,6 +93,8 @@ export default function NewChallengePage() {
     } catch (error) {
       console.error('Error during file upload:', error);
       toast.error('An error occurred during file upload');
+    } finally {
+      setSending(false);
     }
   };
 
@@ -107,13 +109,8 @@ export default function NewChallengePage() {
       toast.error('Only one file can be uploaded at a time. Please zip multiple files.');
       return;
     }
-    const maxBytes = role === 'PRO' ? 100 * 1024 * 1024 : 30 * 1024 * 1024;
-    if (file.size > maxBytes) {
-      const msg =
-        role === 'PRO'
-          ? 'File size is too large. Please upload a file less than 100MB.'
-          : 'File size is too large. Please upload a file less than 30MB or upgrade to PRO to upload larger files.';
-      toast.error(msg);
+    if (file.size > MAX_FILE_BYTES || !file.size) {
+      toast.error('Choose a nonempty file up to 16 MiB.');
       return;
     }
     setUploadedFiles([file]);

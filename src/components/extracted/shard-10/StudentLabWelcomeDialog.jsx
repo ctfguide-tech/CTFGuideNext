@@ -39,7 +39,7 @@ export function StudentLabWelcomeDialog({ open, onClose }) {
                       <p className="mt-1">
                         CTFGuide Labs are a safe enviroment for you to practice your skills in a
                         real world enviroment. When you&apos;re ready to start working on your
-                        assignment, click the green &quot;Launch Terminal&quot; button. This will
+                        assignment, click the &quot;Launch terminal&quot; button. This will
                         boot up a computer for you in the cloud. This can take around 30 seconds to
                         a minute depending on the configuration.
                       </p>

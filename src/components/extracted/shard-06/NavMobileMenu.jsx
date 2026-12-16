@@ -3,8 +3,9 @@ import { Disclosure, Transition } from '@headlessui/react';
 import { Cog6ToothIcon, UserCircleIcon, ArrowRightIcon } from '@heroicons/react/24/outline';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faSearch } from '@fortawesome/free-solid-svg-icons';
+import { UpgradeProLink } from '@/components/nav/UpgradeProLink';
 
-export function NavMobileMenu({ open, panelRef, username, onLogout, onOpenSearch }) {
+export function NavMobileMenu({ open, panelRef, username, guestAllowed, role, onLogout, onOpenSearch }) {
   return (
     <Transition
       show={open}
@@ -15,7 +16,7 @@ export function NavMobileMenu({ open, panelRef, username, onLogout, onOpenSearch
       leaveFrom="opacity-100 transform translate-y-0"
       leaveTo="opacity-0 transform -translate-y-1"
     >
-      <Disclosure.Panel ref={panelRef} className="md:hidden">
+      <Disclosure.Panel ref={panelRef} className="lg:hidden">
         <div className="space-y-1 bg-neutral-800/50 pb-3 pt-2">
           <Disclosure.Button
             as={Link}
@@ -26,7 +27,7 @@ export function NavMobileMenu({ open, panelRef, username, onLogout, onOpenSearch
           </Disclosure.Button>
           <Disclosure.Button
             as={Link}
-            href="/practice"
+            href="/learn/modules"
             className="block border-l-4 border-transparent py-2 pl-3 pr-4 text-base font-medium text-gray-300 hover:border-gray-300 hover:text-gray-100 sm:pl-5 sm:pr-6"
           >
             Learn
@@ -38,6 +39,15 @@ export function NavMobileMenu({ open, panelRef, username, onLogout, onOpenSearch
           >
             Practice
           </Disclosure.Button>
+          {!guestAllowed && (
+            <Disclosure.Button
+              as={Link}
+              href="/terminal"
+              className="block border-l-4 border-transparent py-2 pl-3 pr-4 text-base font-medium text-gray-300 hover:border-gray-300 hover:text-gray-100 sm:pl-5 sm:pr-6"
+            >
+              Terminal sessions
+            </Disclosure.Button>
+          )}
           <Disclosure.Button
             as={Link}
             href="/leaderboards"
@@ -56,6 +66,11 @@ export function NavMobileMenu({ open, panelRef, username, onLogout, onOpenSearch
 
         <div className="border-t border-neutral-800 bg-neutral-800/50 pb-3 pt-4">
           <div className="space-y-1">
+            {!guestAllowed && role === 'USER' && (
+              <div className="px-4 py-2 sm:px-6">
+                <UpgradeProLink role={role} />
+              </div>
+            )}
             <Disclosure.Button
               as={Link}
               href={`/users/${username}`}

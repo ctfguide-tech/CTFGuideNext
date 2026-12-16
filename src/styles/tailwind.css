@@ -536,6 +536,29 @@ ul {
     transform: translate(300px, 300px);
   }
 }
+/* Seasonal decorations stay inside the header and never capture input. */
+.holiday-hat { display: none; }
+@media screen and (forced-colors: none) {
+  .holiday-season:not(.spooky) .holiday-hat {
+    display: block;
+    position: absolute;
+    width: 30px;
+    top: -5px;
+    left: 4px;
+    transform: rotate(-14deg);
+    pointer-events: none;
+    filter: drop-shadow(0 1px 1px rgb(15 23 42 / 70%));
+  }
+
+  .holiday-season:not(.spooky) .holiday-lights {
+    background-image: url('/holiday-lights.svg'),
+      linear-gradient(180deg, rgb(56 189 248 / 6%), transparent);
+    background-repeat: repeat-x, no-repeat;
+    background-size: 264px 24px, 100% 64px;
+    background-position: center top;
+  }
+}
+
 /* ------------------------------------------------------------------ */
 /* Halloween theme (cosmetic). Active when <html> has the .spooky      */
 /* class; see src/components/halloween/SpookyOverlay.jsx.             */

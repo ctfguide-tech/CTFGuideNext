@@ -1,3 +1,4 @@
+import { ChallengeFiles } from '@/components/shared/ChallengeFiles';
 import { MarkdownViewer } from '@/components/MarkdownViewer';
 import { formatUtcDateTime } from '@/utils/formatters';
 
@@ -61,6 +62,7 @@ export function StudentAssignmentDetails({
       <h2 className="mt-4 text-xl font-semibold text-white">Challenge Description</h2>
       <hr className="mb-3 rounded-lg border border-blue-600 bg-neutral-900" />
       <MarkdownViewer className="text-white" content={challenge?.content} />
+      <ChallengeFiles challenge={challenge} />
 
       <h2 className="mt-4 text-xl font-semibold text-white">
         {showFlagForm ? 'Submission Area' : 'Dynamic Lab'}

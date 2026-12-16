@@ -1,3 +1,5 @@
+import TerminalWorkspace from '@/components/terminal/TerminalWorkspace';
+
 export function LabSlideNav({ onPrev, onNext, hasPrev = true, hasNext = true }) {
   return (
     <div className="fixed bottom-0 left-0 right-0 mb-5">
@@ -27,25 +29,14 @@ export function LabSlideNav({ onPrev, onNext, hasPrev = true, hasNext = true }) 
   );
 }
 
-export function LabTerminalPane({ title = 'Interactive Lab Terminal' }) {
+export function LabTerminalPane({ title = 'Interactive Lab Terminal', challenge }) {
   return (
-    <div className="max-h-screen resize-x overflow-hidden bg-black">
-      <div className="flex bg-black text-sm text-white">
-        <p className="px-2 py-1">
-          <span className="text-green-400">◉</span> Connected to terminal.ctfguide.com
-        </p>
-        <div className="ml-auto flex px-2 py-1">
-          <p>No time limit!</p>
-        </div>
-      </div>
-      <iframe
-        id="terminal"
-        title={title}
-        sandbox="allow-scripts allow-forms allow-popups"
-        className="w-full px-2 border-0"
-        height="500"
-        src="https://terminal.ctfguide.com/wetty/ssh/root?"
+    <section aria-label={title} className="h-[560px] min-w-0 resize-x overflow-hidden bg-black">
+      <TerminalWorkspace
+        challengeId={challenge?.id || 'playground'}
+        challengeTitle={challenge?.title}
+        attachments={challenge?.attachments}
       />
-    </div>
+    </section>
   );
 }

@@ -7,7 +7,6 @@ import 'react-toastify/dist/ReactToastify.css';
 import { StandardNav } from '@/components/StandardNav';
 import { Footer } from '@/components/Footer';
 import ClassroomNav from '@/components/groups/classroomNav';
-import { TerminalChoiceDialog } from '@/components/shared/ChallengeDialogs';
 import {
   TeacherAssignmentDetails,
   TeacherAssignmentHeader,
@@ -16,7 +15,6 @@ import {
   TeacherAssignmentSidebar,
   TeacherAssignmentTerminalPane,
 } from '@/components/extracted/shard-11/TeacherAssignmentLab';
-import { useTeacherTerminal } from '@/components/extracted/shard-11/useTeacherTerminal';
 import { useTeacherAssignmentData } from '@/components/extracted/shard-11/useTeacherAssignmentData';
 import request from '@/utils/request';
 
@@ -47,22 +45,6 @@ export default function Id() {
     isDynamicLab,
     loadingLabStatus,
   } = useTeacherAssignmentData(assignmentCode);
-
-  const {
-    terminalPopup,
-    setTerminalPopup,
-    useDiffTerminal,
-    terminalUrl,
-    password,
-    userName,
-    minutesRemaining,
-    foundTerminal,
-    fetchingTerminal,
-    loadingMessage,
-    createTerminal,
-    fetchTerminal,
-    checkIfTerminalExists,
-  } = useTeacherTerminal(challenge);
 
   const checkFlag = async () => {
     if (!assignment) return;
@@ -190,35 +172,11 @@ export default function Id() {
                 onShowHint={showHint}
               />
 
-              <TeacherAssignmentTerminalPane
-                userName={userName}
-                password={password}
-                minutesRemaining={minutesRemaining}
-                foundTerminal={foundTerminal}
-                challenge={challenge}
-                fetchingTerminal={fetchingTerminal}
-                loadingMessage={loadingMessage}
-                terminalUrl={terminalUrl}
-                onLaunchTerminal={checkIfTerminalExists}
-              />
+              <TeacherAssignmentTerminalPane challenge={challenge} />
             </div>
           </div>
         </div>
       </div>
-
-      <TerminalChoiceDialog
-        open={terminalPopup}
-        onClose={setTerminalPopup}
-        useDiffTerminal={useDiffTerminal}
-        onUseExisting={() => {
-          setTerminalPopup(false);
-          fetchTerminal();
-        }}
-        onCreateNew={() => {
-          setTerminalPopup(false);
-          createTerminal(true);
-        }}
-      />
 
       <ToastContainer
         position="bottom-right"

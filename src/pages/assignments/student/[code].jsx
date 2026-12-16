@@ -5,7 +5,6 @@ import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import { StandardNav } from '@/components/StandardNav';
 import { Footer } from '@/components/Footer';
-import { TerminalChoiceDialog } from '@/components/shared/ChallengeDialogs';
 import { useStudentTerminal } from '@/components/extracted/shard-10/useStudentTerminal';
 import { useStudentAssignment } from '@/components/extracted/shard-10/useStudentAssignment';
 import { StudentAssignmentDetails } from '@/components/extracted/shard-10/StudentAssignmentDetails';
@@ -37,7 +36,7 @@ export default function StudentAssignmentPage() {
 
   const handleSubmitAssignment = () => {
     submitAssignment({
-      terminalPassword: terminal.password,
+      terminalPassword: terminal.identifier,
       onBeforeSubmit: terminal.emitDataAsk,
     });
   };
@@ -110,35 +109,11 @@ export default function StudentAssignmentPage() {
             onRouteToSubmission={routeToSubmission}
           />
 
-          <StudentTerminalPane
-            userName={terminal.userName}
-            password={terminal.password}
-            minutesRemaining={terminal.minutesRemaining}
-            foundTerminal={terminal.foundTerminal}
-            fetchingTerminal={terminal.fetchingTerminal}
-            loadingMessage={terminal.loadingMessage}
-            challenge={challenge}
-            terminalUrl={terminal.terminalUrl}
-            onLaunchTerminal={terminal.checkIfTerminalExists}
-          />
+          <StudentTerminalPane challenge={challenge} onSessionChange={terminal.setSession} />
         </div>
       </div>
 
       <StudentLabWelcomeDialog open={open} onClose={setOpen} />
-
-      <TerminalChoiceDialog
-        open={terminal.terminalPopup}
-        onClose={terminal.setTerminalPopup}
-        useDiffTerminal={terminal.useDiffTerminal}
-        onUseExisting={() => {
-          terminal.setTerminalPopup(false);
-          terminal.fetchTerminal();
-        }}
-        onCreateNew={() => {
-          terminal.setTerminalPopup(false);
-          terminal.createTerminal(true);
-        }}
-      />
 
       <ToastContainer
         position="bottom-right"

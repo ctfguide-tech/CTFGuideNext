@@ -1,7 +1,9 @@
 import { Fragment } from 'react';
 import Link from 'next/link';
 import { Popover, Transition } from '@headlessui/react';
+import { UpgradeProLink } from '@/components/nav/UpgradeProLink';
 import {
+  CommandLineIcon,
   Cog6ToothIcon,
   PencilSquareIcon,
   ShieldExclamationIcon,
@@ -18,30 +20,22 @@ export function NavDesktopActions({
   notificationData,
   username,
   pfp,
-  onOpenTerminal,
   onOpenAllNotifications,
   onOpenUserPopover,
   onClosePopover,
   onLogout,
 }) {
   return (
-    <div className="flex hidden items-center lg:inline-flex">
-      <button
-        type="button"
-        className="hidden rounded-md bg-blue-600 px-2 py-1 text-sm text-white hover:bg-blue-500"
-        onClick={onOpenTerminal}
+    <div className="hidden shrink-0 items-center lg:inline-flex">
+      <Link
+        href="/terminal"
+        aria-label="Terminal sessions"
+        title="Terminal sessions"
+        className="mx-2 inline-flex h-9 w-9 items-center justify-center rounded-lg text-gray-300 transition-colors hover:bg-neutral-800 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400"
       >
-        <i className="fas fa-terminal" aria-hidden="true" /> Launch a machine
-      </button>
-
-      {role !== 'PRO' && (
-        <Link
-          href="/settings/billing"
-          className="ml-4 rounded-md bg-gradient-to-br from-amber-600 via-yellow-400 via-75% to-amber-600 px-2 py-1 text-sm text-white hover:from-yellow-600 hover:to-yellow-600"
-        >
-          <i className="fas fa-crown" aria-hidden="true" /> Upgrade to Pro
-        </Link>
-      )}
+        <CommandLineIcon aria-hidden="true" className="h-6 w-6" />
+      </Link>
+      <UpgradeProLink role={role} />
 
       <div
         className={`tooltip mb-0 ml-4 flex cursor-pointer items-center space-x-2 rounded-lg px-4 py-1 transition-colors duration-300 ${

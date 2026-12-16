@@ -279,25 +279,6 @@ export function TeacherSidebar({ upcomingAssignments }) {
         </div>
       </div>
 
-      <div className="bg-neutral-800/50 rounded-lg border border-neutral-700/50">
-        <div className="p-4 border-b border-neutral-700/50 flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-white">Platform Updates</h2>
-          <span className="px-2 py-1 text-xs bg-yellow-500/20 text-yellow-500 rounded">
-            Alert
-          </span>
-        </div>
-        <div className="p-4">
-          <h3 className="text-white font-medium mb-2">Expected Downtime</h3>
-          <p className="text-sm text-neutral-300 mb-4">
-            Our terminal platform will be receiving updates. During this time,
-            students will not be able to complete virtual labs.
-          </p>
-          <div className="text-sm text-neutral-400 bg-neutral-900/50 p-3 rounded-lg">
-            <i className="fas fa-info-circle mr-2" aria-hidden="true" />
-            Affected services: EDU, Terminals, Create a VM, and Virtual Labs
-          </div>
-        </div>
-      </div>
     </div>
   );
 }

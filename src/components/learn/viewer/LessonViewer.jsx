@@ -1,7 +1,7 @@
 'use client';
 import React, { useContext, useMemo, useState } from 'react';
 import { AnimatePresence, m } from 'framer-motion';
-import { ToastContainer, toast } from 'react-toastify';
+import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import { safeJsonParse } from '@/utils/formatters';
 import { StandardNav } from '@/components/StandardNav';
@@ -21,7 +21,6 @@ const LessonViewer = ({ lessonData }) => {
   const [showLoadModal, setShowLoadModal] = useState(false);
   const [jsonInput, setJsonInput] = useState('');
   const [loadError, setLoadError] = useState('');
-  const [isChallengeFullscreen, setIsChallengeFullscreen] = useState(false);
   const [showCompletion, setShowCompletion] = useState(false);
   const [isTerminalVisible, setIsTerminalVisible] = useState(false);
   const [isAISlideOverVisible, setIsAISlideOverVisible] = useState(false);
@@ -47,20 +46,12 @@ const LessonViewer = ({ lessonData }) => {
   }, [currentPage, currentPageIndex]);
 
   const {
-    minutesRemaining,
-    isTerminalBooted,
-    terminalUrl,
-    userName,
-    password,
-    foundTerminal,
-    fetchingTerminal,
     chatMessages,
     userInput,
     setUserInput,
     isTyping,
     userProfilePic,
     messagesEndRef,
-    handleBootTerminal,
     handlePageChange,
     handleSendMessage,
   } = useLessonSession({
@@ -84,11 +75,6 @@ const LessonViewer = ({ lessonData }) => {
     setShowLoadModal(false);
     setJsonInput('');
     setLoadError('');
-  };
-
-  const copyToClipboard = (text) => {
-    navigator.clipboard.writeText(text);
-    toast.success('Copied to clipboard!');
   };
 
   if (!pages || pages.length === 0) {
@@ -141,7 +127,7 @@ const LessonViewer = ({ lessonData }) => {
         <div className="flex h-full">
           <div
             className={`flex flex-col ${
-              isTerminalVisible ? 'w-1/2' : 'w-full'
+              isTerminalVisible ? 'hidden md:flex md:w-1/2' : 'w-full'
             } overflow-y-auto p-10`}
           >
             <h2 className="mb-4 text-2xl font-bold">{currentPage?.title}</h2>
@@ -168,17 +154,8 @@ const LessonViewer = ({ lessonData }) => {
 
           <LessonTerminalPane
             isTerminalVisible={isTerminalVisible}
-            isChallengeFullscreen={isChallengeFullscreen}
-            onToggleFullscreen={() => setIsChallengeFullscreen((prev) => !prev)}
-            fetchingTerminal={fetchingTerminal}
-            isTerminalBooted={isTerminalBooted}
-            foundTerminal={foundTerminal}
-            userName={userName}
-            password={password}
-            minutesRemaining={minutesRemaining}
-            terminalUrl={terminalUrl}
-            onCopy={copyToClipboard}
-            onBootTerminal={handleBootTerminal}
+            onClose={() => setIsTerminalVisible(false)}
+            challengeId={lessonData?.challengeId || 'playground'}
           />
         </div>
       </div>

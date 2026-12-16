@@ -1,4 +1,5 @@
 import { Fragment } from 'react';
+import { toast } from 'react-toastify';
 import Link from 'next/link';
 import { Listbox, Transition } from '@headlessui/react';
 import { ChevronUpDownIcon, CheckIcon } from '@heroicons/react/20/solid';
@@ -141,7 +142,13 @@ export function ChallengeFileDropzone({
   return (
     <label
       htmlFor={inputId}
-      className={`mt-4 flex h-32 ${widthClass} cursor-pointer appearance-none justify-center rounded-md border-2 border-dashed border-neutral-600 bg-neutral-800 px-4 transition hover:border-neutral-500 focus:outline-none`}
+      onDragOver={(event) => event.preventDefault()}
+      onDrop={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        if (event.dataTransfer.files.length) onChange({ target: event.dataTransfer });
+      }}
+      className={`mt-4 flex h-32 ${widthClass} cursor-pointer appearance-none justify-center rounded-md border-2 border-dashed border-neutral-600 bg-neutral-800 px-4 transition hover:border-neutral-500 focus-within:ring-2 focus-within:ring-blue-400`}
     >
       <span className="flex items-center space-x-2">
         <svg
@@ -160,7 +167,7 @@ export function ChallengeFileDropzone({
           />
         </svg>
         <span className="font-medium text-gray-300">
-          Drop files to Attach, or <span className="ml-1 text-blue-600 underline">browse</span>
+          Drop a file or <span className="ml-1 text-blue-400 underline">browse</span> (up to 16 MiB)
           <br />
           {selectedFile ? (
             <>
@@ -173,10 +180,13 @@ export function ChallengeFileDropzone({
       </span>
       <input
         id={inputId}
-        onChange={onChange}
+        onChange={(event) => {
+          onChange(event);
+          event.target.value = '';
+        }}
         type="file"
         name="file_upload"
-        className="hidden"
+        className="sr-only"
       />
     </label>
   );
@@ -190,75 +200,56 @@ export function ExistingFilesPanel({
   onFileChange,
   inputId = 'challenge-existing-upload',
 }) {
-  return (
-    <div className="px-5 py-1">
-      <div className="flex">
-        <div
-          style={{ padding: '10px', width: '50%', overflowY: 'auto' }}
-          className="mt-4 grid grid-cols-2 grid-flow-row h-32 gap-4 appearance-none justify-center rounded-md border-2 border-dashed border-neutral-600 bg-neutral-800 px-4 transition hover:border-neutral-500"
-        >
-          {existingFiles && existingFiles.length === 0 && (
-            <p className="text-white">No files attached</p>
-          )}
-          {existingFiles &&
-            existingFiles.map((file, idx) => {
-              const displayName =
-                file.name && file.name.length > 24 ? `${file.name.substring(0, 24)}...` : file.name;
-              return (
-                <div
-                  key={file.fileId || file.name}
-                  style={{ maxHeight: '35px', fontSize: '13px' }}
-                  className="rounded-lg bg-neutral-700 px-4 py-2 mb-2 text-white hover:bg-neutral-500/40 flex items-center"
-                >
-                  <button
-                    type="button"
-                    className="cursor-pointer hover:text-white text-left truncate"
-                    onClick={() => onToggleFile(idx)}
-                  >
-                    {displayName}
-                  </button>
-                  <span className="px-2">
-                    {file.using ? (
-                      <i
-                        style={{ fontSize: '15px' }}
-                        title="Included"
-                        className="fas fa-check text-green-500"
-                        aria-hidden="true"
-                      />
-                    ) : (
-                      <i
-                        style={{ fontSize: '15px' }}
-                        title="Excluded"
-                        className="fas fa-times text-red-500"
-                        aria-hidden="true"
-                      />
-                    )}
-                  </span>
-                  <button
-                    type="button"
-                    aria-label={`Download ${file.name || 'file'}`}
-                    onClick={() => onDownloadFile(file.fileId, file.name)}
-                    className="ml-auto cursor-pointer text-green-500 px-3"
-                  >
-                    <i style={{ fontSize: '15px' }} className="fas fa-download" aria-hidden="true" />
-                  </button>
-                </div>
-              );
-            })}
-        </div>
+  async function download(file) {
+    try {
+      await onDownloadFile(file);
+    } catch (error) {
+      toast.error(error.message || 'The file could not be downloaded.');
+    }
+  }
 
+  return (
+    <div className="px-5 py-4">
+      <div className="grid gap-4 md:grid-cols-2">
+        <div className="mt-4 min-w-0 space-y-2 rounded-md border border-neutral-700 bg-neutral-800/50 p-4">
+          {!existingFiles && <p role="status">Loading files…</p>}
+          {existingFiles?.length === 0 && <p className="text-neutral-400">No files attached</p>}
+          {existingFiles?.map((file, idx) => (
+            <div key={file.id} className="flex flex-wrap items-center gap-3">
+              <label className="flex min-w-0 flex-1 items-center gap-3 text-sm text-white">
+                <input
+                  type="checkbox"
+                  checked={file.using}
+                  onChange={() => onToggleFile(idx)}
+                  className="rounded border-neutral-500 bg-neutral-900 text-blue-500"
+                />
+                <span className="break-all">{file.name}</span>
+              </label>
+              {file.error ? (
+                <span role="alert" className="text-sm text-red-300">{file.error}</span>
+              ) : (
+                <button
+                  type="button"
+                  aria-label={`Download ${file.name}`}
+                  onClick={() => download(file)}
+                  className="rounded px-2 py-2 text-sm text-blue-300 hover:text-blue-200 hover:underline"
+                >
+                  Download
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
         <ChallengeFileDropzone
           inputId={inputId}
           selectedFile={selectedFile}
           onChange={onFileChange}
-          widthClass="w-1/2"
         />
       </div>
-
-      <div className="bg-neutral-850 mb-10 mt-10 rounded-lg border border-neutral-500 px-4 py-2 text-white">
-        <b>🗒️ A note about file uploads</b>
-        <p>Please assume that files are placed in the home directory.</p>
-      </div>
+      <p className="mt-3 text-sm text-neutral-300">
+        Keep files checked to include them. New terminals receive a copy in the home directory.
+        Each challenge supports up to 12 files totaling 24 MiB.
+      </p>
     </div>
   );
 }

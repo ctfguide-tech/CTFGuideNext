@@ -2,7 +2,6 @@ import React, { Fragment, useEffect, useState } from 'react';
 import { Dialog, Transition } from '@headlessui/react';
 import { XMarkIcon } from '@heroicons/react/24/outline';
 import request from '@/utils/request';
-import { getFileName } from '@/utils/file-api';
 import ViewChallengeDetails from '@/components/extracted/shard-07/ViewChallengeDetails';
 
 const INITIAL_CHALLENGE = {
@@ -16,13 +15,13 @@ const INITIAL_CHALLENGE = {
 const ViewChallenge = ({ open, setOpen, selected }) => {
   const [challenge, setChallenge] = useState(INITIAL_CHALLENGE);
   const [isLoading, setIsLoading] = useState(false);
-  const [files, setFiles] = useState([]);
   const [moderatorNotes, setModeratorNotes] = useState('');
   const [basePoints, setBasePoints] = useState('');
 
   useEffect(() => {
     if (!selected) return undefined;
     let cancelled = false;
+    setChallenge(INITIAL_CHALLENGE);
 
     const fetchChallengeData = async () => {
       try {
@@ -35,22 +34,6 @@ const ViewChallenge = ({ open, setOpen, selected }) => {
 
         setChallenge(response.body);
         setModeratorNotes(response.body.snote || '');
-
-        const fileIds = response.body.fileIds || [];
-        if (fileIds.length > 0) {
-          const fileInfo = await Promise.all(
-            fileIds.map(async (fileId) => ({
-              id: fileId,
-              name: await getFileName(fileId),
-              url: `${process.env.NEXT_PUBLIC_TERM_URL}files/get?fileID=${fileId}`,
-            }))
-          );
-          if (cancelled) return;
-          setFiles(fileInfo);
-        } else {
-          if (cancelled) return;
-          setFiles([]);
-        }
       } catch (error) {
         console.error(error);
       }
@@ -137,7 +120,6 @@ const ViewChallenge = ({ open, setOpen, selected }) => {
                       </div>
                       <ViewChallengeDetails
                         challenge={challenge}
-                        files={files}
                         moderatorNotes={moderatorNotes}
                         onModeratorNotesChange={setModeratorNotes}
                         basePoints={basePoints}

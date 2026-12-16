@@ -2,11 +2,10 @@ import Head from 'next/head';
 import { useContext, useState } from 'react';
 import { ToastContainer, toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
-import { jwtDecode } from 'jwt-decode';
 import { StandardNav } from '@/components/StandardNav';
 import { Footer } from '@/components/Footer';
-import fileApi from '@/utils/file-api';
-import request, { getCookie } from '@/utils/request';
+import uploadFile from '@/utils/file-api';
+import request from '@/utils/request';
 import { Context } from '@/context';
 import {
   ChallengeBreadcrumb,
@@ -115,37 +114,18 @@ export default function CreateAssignmentChallenge(props) {
         theme: 'dark',
       });
       window.location.reload();
+    } else {
+      toast.error(data?.message || data?.error || 'Could not create this assignment.');
     }
   };
 
   const sendToFileApi = async () => {
-    if (!validateNewChallenge()) {
-      console.warn('Either the file, token, or challenge is invalid');
-      return;
-    }
-
+    if (!validateNewChallenge() || isCreating) return;
     setIsCreating(true);
     try {
-      if (!selectedFile) {
-        await uploadChallenge('');
-        return;
-      }
-
-      const cookie = getCookie('idToken');
-      if (!cookie) {
-        toast.error('Authentication required to upload files');
-        return;
-      }
-
-      const decoded = jwtDecode(cookie);
-      const fileId = await fileApi(decoded.id, selectedFile);
-      if (fileId !== null) {
-        await uploadChallenge(fileId);
-      } else {
-        toast.error('Something went wrong with the file upload');
-      }
+      await uploadChallenge(selectedFile ? await uploadFile(selectedFile) : '');
     } catch (err) {
-      console.log(err);
+      toast.error(err.message || 'Could not upload the file.');
     } finally {
       setIsCreating(false);
     }
@@ -155,15 +135,6 @@ export default function CreateAssignmentChallenge(props) {
     const file = event.target.files?.[0];
     if (!file) return;
     setSelectedFile(file);
-    toast.success(`Successfully uploaded ${file.name}`, {
-      position: 'bottom-right',
-      autoClose: 5000,
-      hideProgressBar: false,
-      closeOnClick: true,
-      pauseOnHover: true,
-      draggable: true,
-      theme: 'dark',
-    });
   };
 
   return (

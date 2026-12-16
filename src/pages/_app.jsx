@@ -11,6 +11,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Context } from '../context';
 import request, { hydrateAuthSession } from '@/utils/request';
 import SpookyOverlay from '@/components/halloween/SpookyOverlay';
+import { useHolidayTheme } from '@/components/holiday/useHolidayTheme';
 
 const inter = Inter({
   subsets: ['latin'],
@@ -30,6 +31,7 @@ const poppins = Poppins({
 });
 
 export default function App({ Component, pageProps }) {
+  useHolidayTheme();
   const [username, setUsername] = useState('');
   const [role, setRole] = useState('');
   const [accountType, setAccountType] = useState('');

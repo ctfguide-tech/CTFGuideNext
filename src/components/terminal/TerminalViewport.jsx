@@ -11,6 +11,7 @@ export default function TerminalViewport({
   onRestart,
   onTerminate,
   showControls = true,
+  disabled = false,
 }) {
   const {
     containerRef,
@@ -36,9 +37,9 @@ export default function TerminalViewport({
       {showControls && (
         <TerminalControlsBar
           status={status}
-          username={session?.username}
+          username={session?.isRoot ? 'root' : session?.username}
           displayMinutes={displayMinutes}
-          busyAction={busyAction}
+          busyAction={busyAction || disabled}
           useIframeFallback={useIframeFallback}
           embedUrl={session?.embedUrl}
           onReconnectClick={handleReconnectClick}

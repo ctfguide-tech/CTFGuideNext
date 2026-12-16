@@ -6,19 +6,10 @@ export function LinuxLabSlideOne() {
       <h2 className="text-2xl font-bold text-white">Using your terminal</h2>
       <p className="text-blue-500">@pranavramesh</p>
 
-      <h3 className="mt-4 text-xl font-semibold text-white">Logging into your terminal.</h3>
+      <h3 className="mt-4 text-xl font-semibold text-white">Open your terminal</h3>
       <p className="text-white">
-        The black box to the right is your terminal. You can login to it using the following
-        credentials:
+        Select Launch terminal in the panel on the right. Your CTFGuide account signs you in automatically.
       </p>
-      <div className="mt-4 bg-black p-4 text-white" style={{ fontFamily: 'Arial' }}>
-        <p>
-          ctfguide login: <span className="text-yellow-400">username</span>
-        </p>
-        <p>
-          Password: <span className="text-yellow-400">oldPassword</span>
-        </p>
-      </div>
 
       <h3 className="mt-4 text-xl font-semibold text-white">Let&apos;s explore your terminal!</h3>
       <p className="text-white">
@@ -28,7 +19,7 @@ export function LinuxLabSlideOne() {
       </p>
       <div className="mt-4 bg-black p-4 text-white" style={{ fontFamily: 'Arial' }}>
         <p>
-          undefined@ctfguide:~$ <span className="text-yellow-400">ls</span>
+          root@ctfguide:~# <span className="text-yellow-400">ls</span>
         </p>
       </div>
 
@@ -37,7 +28,7 @@ export function LinuxLabSlideOne() {
       </p>
       <div className="mt-4 bg-black p-4 text-white" style={{ fontFamily: 'Arial' }}>
         <p>
-          undefined@ctfguide:~$ <span className="text-yellow-400">mkdir chapter1</span>
+          root@ctfguide:~# <span className="text-yellow-400">mkdir chapter1</span>
         </p>
       </div>
     </div>
@@ -61,14 +52,14 @@ export function LinuxLabSlideTwo() {
       </p>
       <div className="mt-4 bg-black p-4 text-white" style={{ fontFamily: 'Arial' }}>
         <p>
-          undefined@ctfguide:~$ <span className="text-yellow-400">ls</span>
+          root@ctfguide:~# <span className="text-yellow-400">ls</span>
         </p>
       </div>
 
       <p className="mt-4 text-white">Let&apos;s navigate into that folder now!</p>
       <div className="mt-2 bg-black p-4 text-white" style={{ fontFamily: 'Arial' }}>
         <p>
-          undefined@ctfguide:~$ <span className="text-yellow-400">cd chapter1</span>
+          root@ctfguide:~# <span className="text-yellow-400">cd chapter1</span>
         </p>
       </div>
 
@@ -112,7 +103,7 @@ export function LinuxLabSlideTwo() {
       <p className="mt-4 text-white">Lets create a text file called NanoFun.txt</p>
       <div className="mt-2 bg-black p-4 text-white" style={{ fontFamily: 'Arial' }}>
         <p>
-          undefined@ctfguide:~$ <span className="text-yellow-400">nano NanoFun.txt</span>
+          root@ctfguide:~# <span className="text-yellow-400">nano NanoFun.txt</span>
         </p>
       </div>
 

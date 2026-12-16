@@ -7,132 +7,66 @@ function getTermBaseUrl() {
   return raw.replace(/\/+$/, '');
 }
 
-async function termRequest(path, method = 'GET', token, body = null) {
-  const headers = { 'Content-Type': 'application/json' };
-  if (token) {
-    headers.Authorization = `Bearer ${token}`;
-  }
-
-  const options = {
+async function termRequest(path, method, token, body) {
+  if (!token) throw new Error('Sign in to use the terminal.');
+  const response = await fetch(`${getTermBaseUrl()}/api/v1/sessions${path}`, {
     method,
-    headers,
-  };
-  if (body !== null && method !== 'GET' && method !== 'DELETE') {
-    options.body = JSON.stringify(body);
-  }
-
-  const response = await fetch(`${getTermBaseUrl()}${path}`, options);
-  if (!response.ok) {
-    const errText = await response.text().catch(() => '');
-    throw new Error(errText || `Terminal API error (${response.status})`);
-  }
-  return response.json();
-}
-
-export async function createSession(challengeId = 'playground', token) {
-  try {
-    return await termRequest('/api/v1/sessions', 'POST', token, {
-      challengeId: challengeId || 'playground',
-    });
-  } catch (err) {
-    console.error('Failed to create terminal session:', err);
-    return null;
-  }
-}
-
-export async function getActiveSession(challengeId, token) {
-  try {
-    const qs = challengeId ? `?challengeId=${encodeURIComponent(challengeId)}` : '';
-    const data = await termRequest(`/api/v1/sessions/current${qs}`, 'GET', token);
-    if (!data || (!data.active && !data.url)) return null;
-    return data;
-  } catch (err) {
-    console.error('Failed to fetch active terminal session:', err);
-    return null;
-  }
-}
-
-export async function getSession(sessionId, token) {
-  try {
-    return await termRequest(`/api/v1/sessions/${encodeURIComponent(sessionId)}`, 'GET', token);
-  } catch (err) {
-    console.error('Failed to refresh terminal session:', err);
-    return null;
-  }
-}
-
-export async function restartSession(sessionId, token) {
-  try {
-    return await termRequest(
-      `/api/v1/sessions/${encodeURIComponent(sessionId)}/restart`,
-      'POST',
-      token,
-      {}
+    headers: {
+      Authorization: `Bearer ${token}`,
+      ...(body && { 'Content-Type': 'application/json' }),
+    },
+    body: body && JSON.stringify(body),
+    cache: 'no-store',
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok || !data) {
+    const error = new Error(
+      typeof data?.error === 'string' ? data.error : 'Unable to reach the terminal service.'
     );
-  } catch (err) {
-    console.error('Failed to restart terminal session:', err);
-    return null;
+    error.status = response.status;
+    if (response.status === 409 && data?.code === 'SESSION_LIMIT' && data.sessions?.length) {
+      error.conflict = data;
+    }
+    throw error;
   }
+  return data;
 }
 
-export async function extendSession(sessionId, token) {
-  try {
-    return await termRequest(
-      `/api/v1/sessions/${encodeURIComponent(sessionId)}/extend`,
-      'POST',
-      token,
-      {}
-    );
-  } catch (err) {
-    console.error('Failed to extend terminal session:', err);
-    return null;
-  }
+export const listSessions = (token) => termRequest('', 'GET', token);
+export const getSession = (id, token) => termRequest('/' + encodeURIComponent(id), 'GET', token);
+export const restartSession = (id, token) =>
+  termRequest('/' + encodeURIComponent(id) + '/restart', 'POST', token, {});
+export const extendSession = (id, token) =>
+  termRequest('/' + encodeURIComponent(id) + '/extend', 'POST', token, {});
+export const terminateSession = (id, token) =>
+  termRequest('/' + encodeURIComponent(id), 'DELETE', token);
+
+export function createSession(challengeId, token, newSession = false, replaceSessionId) {
+  return termRequest('', 'POST', token, {
+    challengeId: challengeId || 'playground',
+    ...(newSession && { newSession: true }),
+    ...(replaceSessionId && { replaceSessionId }),
+  });
 }
 
-export async function terminateSession(sessionId, token) {
-  try {
-    return await termRequest(
-      `/api/v1/sessions/${encodeURIComponent(sessionId)}`,
-      'DELETE',
-      token
-    );
-  } catch (err) {
-    console.error('Failed to terminate terminal session:', err);
-    return null;
-  }
+// An old workspace can be opened for recovery, but never attach it silently when
+// launching a challenge which needs freshly provisioned files.
+export function findSession(sessions, challengeId) {
+  return sessions.find((s) => !s.needsRestart && s.challengeId === challengeId);
 }
 
-export async function buildDocketTerminal(challengeId, jwt) {
-  return createSession(challengeId || 'playground', jwt);
-}
-
-export async function buildTerminal(challenge, token) {
-  const data = await createSession(challenge?.id || 'playground', token);
-  if (!data) return [false, null, null];
-  return [true, String(data.sessionId || ''), data.fileIDs || ''];
-}
-
-export async function getStatus(sessionId, jwt) {
-  const data = await getSession(sessionId, jwt);
-  if (!data) return [null, false];
-  return [data, data.status === 'running'];
-}
-
-export async function checkUserTerminal(token, challengeId) {
-  return getActiveSession(challengeId, token);
+export function sessionTitle(session) {
+  if (session.challengeId === 'playground') return 'Playground';
+  return session.challengeTitle || `Challenge ${session.challengeId.slice(0, 8)}`;
 }
 
 const api = {
+  listSessions,
   createSession,
-  getActiveSession,
   getSession,
   restartSession,
   extendSession,
   terminateSession,
-  buildDocketTerminal,
-  buildTerminal,
-  getStatus,
-  checkUserTerminal,
 };
 
 export default api;

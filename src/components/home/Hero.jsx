@@ -55,7 +55,7 @@ export function Hero() {
 
   return (
     <div className="bg-neutral-900">
-      <header className="absolute inset-x-0 top-0 z-50">
+      <header className="holiday-lights absolute inset-x-0 top-0 z-50">
         <Banner />
 
         <nav className="flex items-center justify-between p-6 lg:px-8" aria-label="Global">

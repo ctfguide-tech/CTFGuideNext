@@ -39,6 +39,7 @@ export function useChallengeData({
   onFlagSuccess,
 }) {
   const [cache, _setCache] = useState({});
+  const [challengeError, setChallengeError] = useState(null);
   const [selectedWriteup, setSelectedWriteup] = useState(null);
   const [loadingFlagSubmit, setLoadingFlagSubmit] = useState(false);
   const loadedChallengeKeyRef = useRef('');
@@ -55,36 +56,34 @@ export function useChallengeData({
 
     let cancelled = false;
     const controller = new AbortController();
+    loadedChallengeKeyRef.current = '';
+    _setCache({});
+    setChallengeError(null);
 
     async function loadChallenge() {
       try {
-        if (isAuthenticated) {
-          const endpoint = `${process.env.NEXT_PUBLIC_API_URL}/challenges/${urlChallengeId}`;
-          const result = await request(endpoint, 'GET', null, { signal: controller.signal });
-          if (!cancelled && result?.success) {
-            loadedChallengeKeyRef.current = fetchKey;
-            setCache('challenge', result.body);
-          }
-        } else {
-          const publicEndpoint = `${process.env.NEXT_PUBLIC_API_URL}/public/challenges/${urlChallengeId}`;
-          const response = await fetchJson(publicEndpoint, {
-            method: 'GET',
-            credentials: 'omit',
-            headers: { 'Content-Type': 'application/json' },
+        const route = isAuthenticated ? '/challenges/' : '/public/challenges/';
+        const response = await fetchJson(
+          `${process.env.NEXT_PUBLIC_API_URL}${route}${encodeURIComponent(urlChallengeId)}`,
+          {
+            includeAuth: isAuthenticated,
+            credentials: isAuthenticated ? 'include' : 'omit',
             signal: controller.signal,
-          });
-          if (cancelled) return;
-          if (response.ok && response.data?.success && response.data?.challenge) {
-            loadedChallengeKeyRef.current = fetchKey;
-            setCache('challenge', response.data.challenge);
-          } else if (!response.ok) {
-            loadedChallengeKeyRef.current = fetchKey;
-            setCache('challenge', buildPlaceholderChallenge(urlChallengeId));
           }
+        );
+        if (cancelled) return;
+        const challenge = isAuthenticated ? response.data?.body : response.data?.challenge;
+        if (response.ok && response.data?.success && challenge) {
+          loadedChallengeKeyRef.current = fetchKey;
+          setCache('challenge', challenge);
+        } else if (!isAuthenticated && [401, 403].includes(response.status)) {
+          setCache('challenge', buildPlaceholderChallenge(urlChallengeId));
+        } else {
+          setChallengeError({ id: urlChallengeId, status: response.status });
         }
       } catch (error) {
         if (!cancelled && error?.name !== 'AbortError') {
-          console.error(`Failed to fetch challenge: ${error}`);
+          setChallengeError({ id: urlChallengeId, status: 0 });
         }
       }
     }
@@ -158,6 +157,7 @@ export function useChallengeData({
 
   return {
     cache,
+    challengeError: challengeError?.id === urlChallengeId ? challengeError : null,
     setCache,
     selectedWriteup,
     setSelectedWriteup,

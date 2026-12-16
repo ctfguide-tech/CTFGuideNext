@@ -1,52 +1,10 @@
 import { MarkDone } from '@/components/learn/MarkDone';
 import { LabSlideNav, LabTerminalPane } from '@/components/shared/LearnLabShared';
-import { fetchJson } from '@/utils/request';
 import { FlagIcon, CheckCircleIcon } from '@heroicons/react/20/solid';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
 export function LearnCore() {
-  const [terminalUsername, setTerminalUsername] = useState('...');
-  const [terminalPassword, setTerminalPassword] = useState('...');
   const [activeSlide, setActiveSlide] = useState(1);
-
-  useEffect(() => {
-    let cancelled = false;
-    const controller = new AbortController();
-
-    const fetchTerminalData = async () => {
-      try {
-        const endPoint = 'https://terminal-gateway.ctfguide.com/createvm';
-        const response = await fetchJson(endPoint, {
-          method: 'GET',
-          credentials: 'omit',
-          signal: controller.signal,
-        });
-
-        if (cancelled) return;
-
-        if (response.ok && response.data) {
-          setTerminalUsername(response.data.username);
-          setTerminalPassword(response.data.password);
-        } else {
-          setTerminalUsername('Something went wrong.');
-          setTerminalPassword('Something went wrong.');
-        }
-      } catch (err) {
-        if (!cancelled && err?.name !== 'AbortError') {
-          console.log(err);
-          setTerminalUsername('Something went wrong.');
-          setTerminalPassword('Something went wrong.');
-        }
-      }
-    };
-
-    fetchTerminalData();
-
-    return () => {
-      cancelled = true;
-      controller.abort();
-    };
-  }, []);
 
   return (
     <div className="mx-auto h-full overflow-hidden">
@@ -77,15 +35,7 @@ export function LearnCore() {
             <div className="bg-neutral-900 px-4 py-2 shadow-lg mt-4 border-l-4 border-blue-600">
               <h2 className="mt-2 text-xl font-semibold text-white">Prerequsites</h2>
 
-              <p className="text-white">Login to the terminal with the follow credentials</p>
-              <div className="mt-4 bg-black p-4 text-white" style={{ fontFamily: 'Arial' }}>
-                <p>
-                  ctfguide login: <span className="text-yellow-400">{terminalUsername}</span>
-                </p>
-                <p>
-                  Password: <span className="text-yellow-400">{terminalPassword}</span>
-                </p>
-              </div>
+              <p className="text-white">Select Launch terminal to open your workspace.</p>
 
               <p className="text-white mt-4">
                 Run the setup for this challenge. (Just copy and paste this command)
@@ -116,11 +66,11 @@ export function LearnCore() {
             the payload.
             <div className="mt-4 bg-black p-4 text-white" style={{ fontFamily: 'Arial' }}>
               <p>
-                {terminalUsername}@ctfguide:~${' '}
+                root@ctfguide:~#{' '}
                 <span className="text-yellow-400">node hackerman.js</span>
               </p>
               <p>
-                {terminalUsername}@ctfguide:~${' '}
+                root@ctfguide:~#{' '}
                 <span className="text-blue-500">I spy something red.</span>
               </p>
             </div>
@@ -150,7 +100,7 @@ export function LearnCore() {
             Let&apos;s go ahead and take a look at the code of the payload.
             <div className="mt-4 bg-black p-4 text-white" style={{ fontFamily: 'Arial' }}>
               <p>
-                {terminalUsername}@ctfguide:~${' '}
+                root@ctfguide:~#{' '}
                 <span className="text-yellow-400">nano hackerman.js</span>
               </p>
             </div>
@@ -208,30 +158,6 @@ export function LearnCore() {
         )}
 
         <LabTerminalPane title="Forensics Interactive Lab Terminal" />
-
-        <div style={{ backgroundColor: '#212121' }} className="hidden px-4 py-4">
-          <h2 className="text-2xl font-bold text-white">Developer Tools</h2>
-
-          <label htmlFor="logger-keylogger" className="text-white block">
-            Terminal Keylogger
-          </label>
-          <textarea
-            id="logger-keylogger"
-            readOnly
-            value="ctfguide login:"
-            className="mt-4 w-full bg-black text-blue-500"
-          />
-
-          <label htmlFor="logger-client" className="text-white block">
-            External Testing Client
-          </label>
-          <textarea
-            id="logger-client"
-            readOnly
-            value="ctfguide login:"
-            className="mt-4 w-full bg-black text-blue-500"
-          />
-        </div>
       </div>
     </div>
   );

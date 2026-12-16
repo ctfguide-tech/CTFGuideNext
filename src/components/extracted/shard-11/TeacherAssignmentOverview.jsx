@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { ChallengeFiles } from '@/components/shared/ChallengeFiles';
 import { MarkdownViewer } from '@/components/MarkdownViewer';
 import { formatUtcDateTime } from '@/utils/formatters';
 
@@ -88,6 +89,7 @@ export function TeacherAssignmentDetails({
               content={challenge ? challenge.content : ''}
             />
           )}
+          <ChallengeFiles challenge={challenge} />
         </div>
       </div>
 

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import Skeleton from 'react-loading-skeleton';
 import { MarkdownViewer } from '@/components/MarkdownViewer';
 import { Context } from '@/context';
+import { ChallengeFiles } from '@/components/shared/ChallengeFiles';
 import request, { getCookie } from '@/utils/request';
 
 const SolvesLineChart = dynamic(
@@ -161,26 +162,6 @@ function CreatorInsightsCard({ insights, solvesData }) {
   );
 }
 
-function AssociatedFilesSection({ fileIDName, fileIDLink }) {
-  if (!fileIDName || !fileIDLink) {
-    return <p>You may need to boot the terminal to see the associated files.</p>;
-  }
-  if (fileIDName === 'This challenge does not have any associated files.') {
-    return <p>{fileIDName}</p>;
-  }
-  return (
-    <a
-      href={fileIDLink}
-      className="mt-1 bg-neutral-700/50 hover:bg-neutral-700/90 transition-colors duration-100 hover:cursor-pointer px-5 py-2 w-full flex mx-auto items-center text-blue-500"
-      target="_blank"
-      rel="noopener noreferrer"
-    >
-      <i className="fas fa-file-alt text-blue-500 mr-2" aria-hidden="true" />
-      {fileIDName}
-    </a>
-  );
-}
-
 function ChallengeMetadataHeader({
   challenge,
   isAuthenticated,
@@ -272,7 +253,7 @@ function ChallengeMetadataHeader({
   );
 }
 
-export function DescriptionPage({ cache, fileIDName, fileIDLink }) {
+export function DescriptionPage({ cache }) {
   const { challenge } = cache;
   const { username } = useContext(Context);
   const isAuthenticated = Boolean(username && getCookie());
@@ -319,10 +300,7 @@ export function DescriptionPage({ cache, fileIDName, fileIDLink }) {
           <Skeleton baseColor="#333" highlightColor="#666" count={8} />
         )}
 
-        <hr className="border-neutral-700 mt-4" />
-        <h2 className="text-xl font-semibold mt-4">Associated Files</h2>
-        <AssociatedFilesSection fileIDName={fileIDName} fileIDLink={fileIDLink} />
-        <hr className="border-neutral-700 mt-4" />
+        <ChallengeFiles challenge={challenge} isAuthenticated={isAuthenticated} showEmpty />
         {creatorMode && <CreatorInsightsCard insights={insights} solvesData={solvesData} />}
       </div>
       <div className="shrink-0 bg-neutral-800 h-10 w-full" />

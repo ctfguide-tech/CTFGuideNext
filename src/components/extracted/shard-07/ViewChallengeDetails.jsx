@@ -1,10 +1,10 @@
 import Link from 'next/link';
+import { ChallengeFiles } from '@/components/shared/ChallengeFiles';
 import { MarkdownViewer } from '@/components/MarkdownViewer';
 import { formatUtcDateTime } from '@/utils/formatters';
 
 export default function ViewChallengeDetails({
   challenge,
-  files,
   moderatorNotes,
   onModeratorNotesChange,
   basePoints,
@@ -75,29 +75,7 @@ export default function ViewChallengeDetails({
             className="mt-2 w-full border-none bg-black text-white"
           />
 
-          <h2 className="font-bold text-blue-600 mb-1 mt-4">Uploaded Files</h2>
-          <div className="mt-2">
-            {files.length > 0 ? (
-              files.map((file) => (
-                <div
-                  key={file.id}
-                  className="flex items-center justify-between p-2 border-b border-neutral-600"
-                >
-                  <span className="text-white">{file.name}</span>
-                  <a
-                    href={file.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-blue-500 hover:text-blue-700"
-                  >
-                    Download
-                  </a>
-                </div>
-              ))
-            ) : (
-              <p className="text-neutral-400">No files uploaded</p>
-            )}
-          </div>
+          {challenge?.id && <ChallengeFiles challenge={challenge} showEmpty />}
 
           <label
             htmlFor="moderator-notes"

@@ -177,12 +177,6 @@ export default function DemoLoad() {
             >
               Exit Lab
             </Link>
-            <Link
-              href="../"
-              className="my-auto ml-4 rounded-sm bg-yellow-600 px-4 text-md text-white"
-            >
-              Restart Container
-            </Link>
           </div>
         </div>
 
@@ -204,7 +198,7 @@ export default function DemoLoad() {
           {slide === 2 && <DemoWalkthroughSlide />}
           {slide === 3 && <DemoCompletionSlide />}
 
-          <LabTerminalPane title="Demo Assignment Lab Terminal" />
+          <LabTerminalPane title="Demo Assignment Lab Terminal" challenge={assignment?.challenge} />
         </div>
 
         <LabSlideNav

@@ -4,7 +4,7 @@ import { ToastContainer, toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import { StandardNav } from '@/components/StandardNav';
 import CreateAssignment from '@/components/groups/assignments/createAssignment';
-import { getFileName, getFile } from '@/utils/file-api';
+import { getAttachments, getFile } from '@/utils/file-api';
 import request from '@/utils/request';
 import { SavedChangesToast } from '@/components/shared/ChallengeFormParts';
 import {
@@ -28,7 +28,7 @@ function EditorContent({ challenge, classCode = '', assignmentName = '', title =
   );
   const [errMessage] = useState('');
   const [penaltyErr, setPenaltyErr] = useState('');
-  const [existingFiles, setExistingFiles] = useState([]);
+  const [existingFiles, setExistingFiles] = useState(null);
   const [existingConfig, setExistingConfig] = useState(() =>
     (challenge?.commands || '').replace(/ && /g, '\n')
   );
@@ -39,23 +39,16 @@ function EditorContent({ challenge, classCode = '', assignmentName = '', title =
 
   const challengeId = challenge?.id;
   const challengeFileIds = challenge?.fileIds;
+  const attachments = challenge?.attachments;
 
   useEffect(() => {
     if (!challengeId) return undefined;
     let cancelled = false;
 
     const loadChallengeAssets = async () => {
-      const fileIds = Array.isArray(challengeFileIds) ? challengeFileIds : [];
-      const names = await Promise.all(fileIds.map((fileId) => getFileName(fileId)));
+      const files = await getAttachments({ id: challengeId, fileIds: challengeFileIds, attachments });
       if (cancelled) return;
-
-      setExistingFiles(
-        fileIds.map((fileId, idx) => ({
-          name: names[idx] || `File ${idx}`,
-          using: true,
-          fileId,
-        }))
-      );
+      setExistingFiles(files.map((file) => ({ ...file, using: true })));
 
       const solutionUrl = `${process.env.NEXT_PUBLIC_API_URL}/challenges/solution/${challengeId}/${classCode}`;
       const data = await request(solutionUrl, 'GET', null);
@@ -70,7 +63,7 @@ function EditorContent({ challenge, classCode = '', assignmentName = '', title =
     return () => {
       cancelled = true;
     };
-  }, [challengeId, challengeFileIds, classCode]);
+  }, [challengeId, challengeFileIds, attachments, classCode]);
 
   if (viewCreateAssignment) {
     return <CreateAssignment classCode={classCode} />;
@@ -103,6 +96,8 @@ function EditorContent({ challenge, classCode = '', assignmentName = '', title =
         existingFiles,
         selectedFile,
       });
+    } catch (error) {
+      toast.error(error.message || 'Could not save this challenge.');
     } finally {
       setIsCreating(false);
     }
@@ -132,7 +127,6 @@ function EditorContent({ challenge, classCode = '', assignmentName = '', title =
     const file = event.target.files?.[0];
     if (!file) return;
     setSelectedFile(file);
-    toast.success('File uploaded successfully');
   };
 
   return (
@@ -203,7 +197,7 @@ function EditorContent({ challenge, classCode = '', assignmentName = '', title =
           setNewConfig={setNewConfig}
           existingFiles={existingFiles}
           onToggleFile={handleToggleFile}
-          onDownloadFile={getFile}
+          onDownloadFile={(file) => getFile(file, challengeId)}
           selectedFile={selectedFile}
           onFileChange={handleFileChange}
         />
@@ -211,7 +205,7 @@ function EditorContent({ challenge, classCode = '', assignmentName = '', title =
         <button
           type="button"
           onClick={handleSave}
-          disabled={isCreating}
+          disabled={isCreating || !existingFiles}
           className="mr-2 mt-6 rounded-lg border-green-600 bg-green-900 px-4 py-2 text-2xl text-white shadow-lg hover:bg-green-800"
           style={{ margin: '10px' }}
         >

@@ -1,8 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { toast } from 'react-toastify';
 import { useRouter } from 'next/router';
-import request, { getCookie, hydrateAuthSession } from '@/utils/request';
-import api from '@/utils/terminal-api';
+import request from '@/utils/request';
 
 const INITIAL_CHAT_MESSAGE = {
   id: 'welcome',
@@ -13,34 +11,13 @@ const INITIAL_CHAT_MESSAGE = {
 
 export function useLessonSession({ lessonData, username, pages, currentPage, currentPageIndex, setCurrentPageIndex }) {
   const router = useRouter();
-  const [minutesRemaining, setMinutesRemaining] = useState(60);
-  const [isTerminalBooted, setIsTerminalBooted] = useState(false);
-  const [terminalUrl, setTerminalUrl] = useState('');
-  const [userName, setUserName] = useState('');
-  const [password, setPassword] = useState('');
-  const [foundTerminal, setFoundTerminal] = useState(false);
-  const [fetchingTerminal, setFetchingTerminal] = useState(false);
   const [chatMessages, setChatMessages] = useState([INITIAL_CHAT_MESSAGE]);
   const [userInput, setUserInput] = useState('');
   const [isTyping, setIsTyping] = useState(false);
   const [userProfilePic, setUserProfilePic] = useState('');
 
   const messagesEndRef = useRef(null);
-  const containerIdRef = useRef('');
-  const showMessageRef = useRef(false);
-  const bootTimerRef = useRef(null);
-  const isMountedRef = useRef(true);
   const nextMessageIdRef = useRef(1);
-
-  useEffect(() => {
-    isMountedRef.current = true;
-    return () => {
-      isMountedRef.current = false;
-      if (bootTimerRef.current) {
-        clearTimeout(bootTimerRef.current);
-      }
-    };
-  }, []);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -73,56 +50,6 @@ export function useLessonSession({ lessonData, username, pages, currentPage, cur
       controller.abort();
     };
   }, [username]);
-
-  const handleBootTerminal = async () => {
-    setFetchingTerminal(true);
-
-    try {
-      const cookie = (await hydrateAuthSession()) || getCookie('idToken');
-      const data = await api.buildDocketTerminal(
-        'e08fecf2-966e-419a-95d5-40e0a98b550e',
-        cookie
-      );
-      if (!isMountedRef.current) return;
-
-      if (data && data.url) {
-        setPassword(data.terminalUserPassword);
-        setUserName(data.terminalUserName);
-        containerIdRef.current = data.containerId;
-        setFoundTerminal(true);
-
-        try {
-          const accountResponse = await request(
-            `${process.env.NEXT_PUBLIC_API_URL}/account`,
-            'GET',
-            null
-          );
-          if (isMountedRef.current) {
-            setMinutesRemaining(accountResponse?.role === 'PRO' ? 120 : 60);
-          }
-        } catch {
-          if (isMountedRef.current) {
-            setMinutesRemaining(60);
-          }
-        }
-
-        await new Promise((resolve) => {
-          bootTimerRef.current = setTimeout(resolve, 5000);
-        });
-        if (!isMountedRef.current) return;
-
-        setTerminalUrl(data.url);
-        setIsTerminalBooted(true);
-        showMessageRef.current = true;
-      } else {
-        toast.error('Unable to create the terminal, please try again');
-      }
-    } catch (error) {
-      toast.error(`Error creating terminal: ${error.message}`);
-    } finally {
-      setFetchingTerminal(false);
-    }
-  };
 
   const handlePageChange = async (newIndex) => {
     setCurrentPageIndex(newIndex);
@@ -231,20 +158,12 @@ export function useLessonSession({ lessonData, username, pages, currentPage, cur
   };
 
   return {
-    minutesRemaining,
-    isTerminalBooted,
-    terminalUrl,
-    userName,
-    password,
-    foundTerminal,
-    fetchingTerminal,
     chatMessages,
     userInput,
     setUserInput,
     isTyping,
     userProfilePic,
     messagesEndRef,
-    handleBootTerminal,
     handlePageChange,
     handleSendMessage,
   };

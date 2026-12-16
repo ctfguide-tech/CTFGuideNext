@@ -15,7 +15,6 @@ import {
   useCountingAnimation,
 } from '@/components/extracted/shard-01/useChallengeAuth';
 import { useChallengeData } from '@/components/extracted/shard-01/useChallengeData';
-import { useChallengeTerminal } from '@/components/extracted/shard-01/useChallengeTerminal';
 import { ChallengeTerminalPane } from '@/components/extracted/shard-01/ChallengeTerminalPane';
 import { PointsModal, TabLink } from '@/components/extracted/shard-01/ChallengeModals';
 import { DescriptionPage } from '@/components/extracted/shard-01/ChallengeDescriptionTab';
@@ -128,6 +127,7 @@ export default function Challenge() {
 
   const {
     cache,
+    challengeError,
     setCache,
     selectedWriteup,
     setSelectedWriteup,
@@ -148,8 +148,6 @@ export default function Challenge() {
     },
   });
 
-  const terminal = useChallengeTerminal(cache.challenge);
-
   const handleWriteupSelect = (writeup) => {
     setSelectedWriteup(writeup);
     router.push(`/challenges/${urlChallengeId}/write-up/${writeup.id}`);
@@ -157,6 +155,27 @@ export default function Challenge() {
 
   if (authLoading) {
     return <ChallengeLoadingView />;
+  }
+
+  if (challengeError) {
+    const archived = challengeError.status === 410;
+    return (
+      <div className="min-h-screen text-white">
+        <Head><title>{archived ? 'Challenge archived' : 'Challenge unavailable'} | CTFGuide</title></Head>
+        {isAuthenticated ? <StandardNav /> : <PublicNav />}
+        <main className="mx-auto max-w-xl px-6 py-20 text-center">
+          <h1 className="text-2xl font-medium">{archived ? 'Challenge archived' : 'Challenge unavailable'}</h1>
+          <p className="mt-3 text-neutral-300" role="status">
+            {archived
+              ? 'This challenge is no longer available for practice.'
+              : 'We couldn’t load this challenge. Check the link or try again later.'}
+          </p>
+          <Link href="/practice" className="mt-6 inline-flex rounded-lg bg-blue-600 px-4 py-2 text-white hover:bg-blue-500">
+            Browse challenges
+          </Link>
+        </main>
+      </div>
+    );
   }
 
   return (
@@ -209,8 +228,6 @@ export default function Challenge() {
                   cache={cache}
                   setCache={setCache}
                   onWriteupSelect={handleWriteupSelect}
-                  fileIDName={terminal.fileIDName}
-                  fileIDLink={terminal.fileIDLink}
                 />
               )}
               <div className="flex w-full h-full grow basis-0" />
@@ -228,32 +245,11 @@ export default function Challenge() {
               </button>
             </div>
           )}
-          {!isChallengeFullscreen && (
-            <ChallengeTerminalPane
-              variant="mobile"
-              isAuthenticated={isAuthenticated}
-              fetchingTerminal={terminal.fetchingTerminal}
-              isTerminalBooted={terminal.isTerminalBooted}
-              terminalSession={terminal.terminalSession}
-              minutesRemaining={terminal.minutesRemaining}
-              onBoot={terminal.handleBootTerminal}
-              onReconnect={terminal.handleReconnectTerminal}
-              onRestart={terminal.handleRestartTerminal}
-              onTerminate={terminal.handleTerminateTerminal}
-              onSwitchToChallenge={() => setIsChallengeFullscreen(true)}
-            />
-          )}
           <ChallengeTerminalPane
-            variant="desktop"
+            mobileVisible={!isChallengeFullscreen}
             isAuthenticated={isAuthenticated}
-            fetchingTerminal={terminal.fetchingTerminal}
-            isTerminalBooted={terminal.isTerminalBooted}
-            terminalSession={terminal.terminalSession}
-            minutesRemaining={terminal.minutesRemaining}
-            onBoot={terminal.handleBootTerminal}
-            onReconnect={terminal.handleReconnectTerminal}
-            onRestart={terminal.handleRestartTerminal}
-            onTerminate={terminal.handleTerminateTerminal}
+            challenge={cache.challenge?.id === urlChallengeId ? cache.challenge : null}
+            onSwitchToChallenge={() => setIsChallengeFullscreen(true)}
           />
         </main>
       </div>

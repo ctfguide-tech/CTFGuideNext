@@ -4,8 +4,10 @@ import { useRouter } from 'next/router';
 import { toast } from 'react-toastify';
 import { StandardNav } from '@/components/StandardNav';
 import request from '@/utils/request';
+import { getAttachments, getFile, selectedAttachmentIds } from '@/utils/file-api';
 import {
   ChallengeBreadcrumb,
+  ExistingFilesPanel,
   ChallengePreviewPanel,
 } from '@/components/shared/ChallengeFormParts';
 import {
@@ -13,7 +15,6 @@ import {
   ChallengeHeaderFields,
 } from '@/components/extracted/shard-12/ChallengeEditorParts';
 import {
-  uploadOptionalChallengeFile,
   validateChallengePenalties,
 } from '@/components/extracted/shard-12/challengeEditorUtils';
 import {
@@ -39,13 +40,16 @@ export default function EditChallengePage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
 
-  const selectedFileRef = useRef(null);
+  const [existingFiles, setExistingFiles] = useState(null);
+  const [selectedFile, setSelectedFile] = useState(null);
   const contentRef = useRef(null);
   const router = useRouter();
 
   useEffect(() => {
     if (!router.isReady || !router.query.id) return undefined;
     let cancelled = false;
+    setExistingFiles(null);
+    setSelectedFile(null);
     const controller = new AbortController();
 
     const loadChallengeData = async () => {
@@ -63,6 +67,9 @@ export default function EditChallengePage() {
 
         if (data && data.success && data.body) {
           const challenge = data.body;
+          const files = await getAttachments(challenge, controller.signal);
+          if (cancelled) return;
+          setExistingFiles(files.map((file) => ({ ...file, using: true })));
           setNewChallengeName(challenge.title || '');
           if (Array.isArray(challenge.category) && challenge.category[0]) {
             setCategory(challenge.category[0]);
@@ -76,6 +83,8 @@ export default function EditChallengePage() {
           if (challenge.difficulty) {
             setDifficulty(challenge.difficulty.toLowerCase());
           }
+        } else {
+          toast.error(data?.message || 'This challenge could not be loaded.');
         }
       } catch (error) {
         if (!cancelled) {
@@ -112,6 +121,7 @@ export default function EditChallengePage() {
   };
 
   const uploadChallenge = async () => {
+    if (sending || !validateChallengePenalties(penalty)) return;
     setSending(true);
     try {
       const challengeInfo = {
@@ -121,7 +131,8 @@ export default function EditChallengePage() {
         difficulty: difficulty.toUpperCase(),
         hints,
         penalties: penalty.map((p) => Number(p)),
-        keyword: solution,
+        ...(solution ? { keyword: solution } : {}),
+        fileIds: await selectedAttachmentIds(existingFiles, selectedFile),
       };
 
       const challengeUrl = `${process.env.NEXT_PUBLIC_API_URL}/challenges/${router.query.id}`;
@@ -131,31 +142,18 @@ export default function EditChallengePage() {
         toast.success('Challenge updated successfully');
         router.push('/create');
       } else {
-        toast.error('An error occurred while updating the challenge');
+        toast.error(challengeData?.message || challengeData?.error || 'Could not update the challenge.');
       }
     } catch (err) {
-      console.error('Error during challenge upload:', err);
-      toast.error('An error occurred during challenge upload');
-    }
-    setSending(false);
-  };
-
-  const sendToFileApi = async () => {
-    if (!validateChallengePenalties(penalty)) return;
-    try {
-      const fileId = await uploadOptionalChallengeFile(selectedFileRef.current);
-      if (fileId !== null) {
-        await uploadChallenge();
-      }
-    } catch (error) {
-      console.error('Error during file upload:', error);
-      toast.error('An error occurred during file upload');
+      toast.error(err.message || 'Could not update the challenge.');
+    } finally {
+      setSending(false);
     }
   };
 
   const handleConfirmSubmit = () => {
     setIsConfirmModalOpen(false);
-    sendToFileApi();
+    uploadChallenge();
   };
 
   const handleHintChange = (idx, value) => {
@@ -220,10 +218,23 @@ export default function EditChallengePage() {
             onSolutionChange={setSolution}
           />
 
+          <section className="mt-5 rounded-md bg-neutral-800/40 py-4">
+            <h2 className="px-5 text-xl text-white">Challenge files</h2>
+            <ExistingFilesPanel
+              existingFiles={existingFiles}
+              onToggleFile={(index) => setExistingFiles((files) => files.map((file, i) =>
+                i === index ? { ...file, using: !file.using } : file
+              ))}
+              onDownloadFile={(file) => getFile(file, router.query.id)}
+              selectedFile={selectedFile}
+              onFileChange={(event) => setSelectedFile(event.target.files?.[0] || null)}
+            />
+          </section>
+
           <button
             type="button"
             onClick={() => setIsConfirmModalOpen(true)}
-            disabled={sending}
+            disabled={sending || !existingFiles}
             className="mr-2 mt-6 rounded-lg border-green-600 bg-green-900 px-4 py-2 text-lg text-white shadow-lg hover:bg-green-800"
           >
             <i className="fas fa-send" aria-hidden="true" /> Save &amp; Submit for Review

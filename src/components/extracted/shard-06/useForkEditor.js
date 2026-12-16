@@ -1,8 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { toast } from 'react-toastify';
-import fileApi, { getNewFileIds, getFileName, getFile } from '@/utils/file-api';
-import request, { getCookie, hydrateAuthSession } from '@/utils/request';
-import { jwtDecode } from 'jwt-decode';
+import { getAttachments, selectedAttachmentIds, getFile } from '@/utils/file-api';
+import request from '@/utils/request';
 
 export function useForkEditor({ id, title, assignmentInfo }) {
   const [contentPreview, setContentPreview] = useState('');
@@ -13,7 +12,7 @@ export function useForkEditor({ id, title, assignmentInfo }) {
   const categoryRef = useRef([]);
   const [titleEdits, setTitleEdits] = useState({});
   const [penaltyErr, setPenaltyErr] = useState('');
-  const [existingFiles, setExistingFiles] = useState([]);
+  const [existingFiles, setExistingFiles] = useState(null);
   const [existingConfig, setExistingConfig] = useState('');
   const [newConfig, setNewConfig] = useState('');
   const [selectedFile, setSelectedFile] = useState(null);
@@ -72,45 +71,12 @@ export function useForkEditor({ id, title, assignmentInfo }) {
       return;
     }
 
-    const cookie = getCookie() || (await hydrateAuthSession());
-    if (!cookie) {
-      toast.error('Authentication session missing');
-      return;
-    }
-
-    let token;
-    try {
-      const decoded = jwtDecode(cookie);
-      token = decoded.id;
-    } catch {
-      toast.error('Invalid authentication session');
-      return;
-    }
-
+    if (isCreating) return;
     setIsCreating(true);
     try {
-      let fileIds = [];
-      const originalFileIds = existingFiles
-        .filter((file) => file.using)
-        .map((file) => file.fileId);
-
-      if (originalFileIds.length > 0) {
-        const res = await getNewFileIds(originalFileIds, token);
-        if (res === null) {
-          toast.error('Something went wrong with the file upload');
-          return;
-        }
-        fileIds = res;
-      }
-      if (selectedFile) {
-        const fileId = await fileApi(token, selectedFile);
-        if (fileId === null) {
-          toast.error('Something went wrong with the file upload');
-          return;
-        }
-        fileIds.push(fileId);
-      }
-      await uploadChallenge(fileIds);
+      await uploadChallenge(await selectedAttachmentIds(existingFiles, selectedFile));
+    } catch (error) {
+      toast.error(error.message || 'Could not create this assignment.');
     } finally {
       setIsCreating(false);
     }
@@ -122,6 +88,8 @@ export function useForkEditor({ id, title, assignmentInfo }) {
     }
 
     let cancelled = false;
+    setExistingFiles(null);
+    setSelectedFile(null);
 
     const loadChallenge = async () => {
       try {
@@ -131,7 +99,7 @@ export function useForkEditor({ id, title, assignmentInfo }) {
           return;
         }
         if (!data?.success) {
-          return;
+          throw new Error(data?.message || 'Could not load this challenge.');
         }
 
         setHints(data.body.hints || ['No hints set', 'No hints set', 'No hints set']);
@@ -142,20 +110,10 @@ export function useForkEditor({ id, title, assignmentInfo }) {
         setExistingConfig((data.body.commands || '').replace(' && ', '\n'));
         setPenalty(data.body.hintsPenalty || [0, 0, 0]);
 
-        const fileIds = Array.isArray(data.body.fileIds) ? data.body.fileIds : [];
-        const loadedFiles = await Promise.all(
-          fileIds.map(async (fileId, index) => {
-            const name = await getFileName(fileId);
-            return { name: name || `File ${index}`, using: true, fileId };
-          })
-        );
-
-        if (cancelled) {
-          return;
-        }
-        setExistingFiles(loadedFiles);
+        const files = await getAttachments({ ...data.body, id });
+        if (!cancelled) setExistingFiles(files.map((file) => ({ ...file, using: true })));
       } catch (err) {
-        console.log(err);
+        if (!cancelled) toast.error(err.message || 'Could not load the challenge files.');
       }
     };
 
@@ -189,11 +147,10 @@ export function useForkEditor({ id, title, assignmentInfo }) {
       setExistingFiles((prev) =>
         prev.map((file, i) => (i === idx ? { ...file, using: !file.using } : file))
       ),
-    downloadFile: (fileId, filename) => getFile(fileId, filename),
+    downloadFile: (file) => getFile(file, id),
     selectedFile,
     handleFileChange: (event) => {
       setSelectedFile(event.target.files?.[0] || null);
-      toast.success('File uploaded successfully');
     },
     isCreating,
     submitChallenge,

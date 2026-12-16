@@ -1,6 +1,5 @@
 import { toast } from 'react-toastify';
-import fileApi from '@/utils/file-api';
-import { getCookie, hydrateAuthSession } from '@/utils/request';
+import uploadFile from '@/utils/file-api';
 
 export const CHALLENGE_CATEGORIES = [
   { name: 'Forensics', value: 'forensics' },
@@ -59,16 +58,11 @@ export function validateChallengePenalties(penalty) {
 
 export async function uploadOptionalChallengeFile(selectedFile) {
   if (!selectedFile) return '';
-  const token = (await hydrateAuthSession()) || getCookie();
-  if (!token) {
-    toast.error('Authentication required to upload files');
+  toast.info('Uploading file…');
+  try {
+    return await uploadFile(selectedFile);
+  } catch (error) {
+    toast.error(error.message || 'The file could not be uploaded.');
     return null;
   }
-  toast.info('Uploading file...');
-  const fileId = await fileApi(token, selectedFile);
-  if (fileId === null) {
-    toast.error('Something went wrong with the file upload');
-    return null;
-  }
-  return fileId;
 }

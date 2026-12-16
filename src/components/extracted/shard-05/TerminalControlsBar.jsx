@@ -1,11 +1,6 @@
 function formatCountdown(minutes) {
   const safe = Math.max(0, Number(minutes) || 0);
-  const hours = Math.floor(safe / 60);
-  const mins = Math.floor(safe % 60);
-  if (hours > 0) {
-    return `${hours}:${String(mins).padStart(2, '0')}`;
-  }
-  return `${String(mins).padStart(2, '0')}:00`;
+  return `${Math.ceil(safe)} min left`;
 }
 
 const STATUS_META = {
@@ -30,22 +25,21 @@ export default function TerminalControlsBar({
   const statusInfo = STATUS_META[status] || STATUS_META.disconnected;
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-800 bg-neutral-900 px-3 py-1.5 text-xs">
-      <div className="flex items-center gap-2.5">
-        <span className={`inline-block h-2.5 w-2.5 rounded-full ${statusInfo.dot}`} />
-        <span className="font-medium text-neutral-200">{statusInfo.label}</span>
+    <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-neutral-800 bg-neutral-900 px-3 py-1.5 text-xs">
+      <div className="flex min-w-0 items-center gap-2.5">
+        <span className={`inline-block h-2.5 w-2.5 shrink-0 rounded-full ${statusInfo.dot}`} />
+        <span className="shrink-0 font-medium text-neutral-200">{statusInfo.label}</span>
         {username && (
-          <span className="rounded bg-neutral-800 px-2 py-0.5 font-mono text-neutral-300">
+          <span className="truncate rounded bg-neutral-800 px-2 py-0.5 font-mono text-neutral-300">
             {username}@ctfguide
           </span>
         )}
+        <span className="shrink-0 font-mono text-neutral-300">
+          {formatCountdown(displayMinutes)}
+        </span>
       </div>
 
-      <div className="flex items-center gap-2">
-        <span className="font-mono text-neutral-300">
-          Time: {formatCountdown(displayMinutes)}
-        </span>
-
+      <div className="flex flex-wrap items-center gap-1.5">
         <button
           type="button"
           disabled={busyAction}
