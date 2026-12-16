@@ -90,7 +90,23 @@ test('save checked lessons across navigation and keep locked materials off the c
           example: 'One row',
           exercise: 'Compare',
           takeaway: 'Keep checking',
-          ai: { prompt: 'Find one field', review: 'Verify it' },
+          terminal: {
+            goal: 'Check the record count.',
+            verify: 'How many succeeded?',
+            files: ['sample.txt'],
+            steps: [{ command: 'cat sample.txt', note: 'Read the result' }],
+            workspaceId: 'learn-intro',
+            workspaceTitle: 'Learn · First steps',
+            investigation: {
+              brief: 'Inspect the service report.',
+              claim: 'All attempts succeeded.',
+              hint: 'Compare the two records.',
+              evidence: [
+                { id: 'A', label: 'Request status' },
+                { id: 'B', label: 'Time of day' },
+              ],
+            },
+          },
           check: { question: 'How many rows?', options: ['Two', 'One'] },
         },
       });
@@ -99,8 +115,23 @@ test('save checked lessons across navigation and keep locked materials off the c
     if (action === 'ai') {
       sent.push(body);
       return json({
-        response: 'A model reply',
+        response: 'Model reply for ' + body.focus,
         usage: { ...usage, tokensRemaining: 9100 },
+      });
+    }
+    if (action === 'terminal-check') {
+      const checks = {
+        answer: body.answer === '1',
+        verdict: body.verdict === 'contradicted',
+        evidence: body.evidence.join(',') === 'A',
+      };
+      const correct = Object.values(checks).every(Boolean);
+      return json({
+        checks,
+        correct,
+        explanation: correct
+          ? 'One failure confirmed.'
+          : 'Check your evidence.',
       });
     }
     if (body.answer === 1) completed.add(id);
@@ -115,9 +146,11 @@ test('save checked lessons across navigation and keep locked materials off the c
   const click = async (text) => {
     const el = await page.evaluateHandle(
       (value) =>
-        [...document.querySelectorAll('main button, main a')].find(
-          (item) => item.offsetWidth && item.textContent.trim() === value,
-        ),
+        [
+          ...document.querySelectorAll(
+            'main button, main a, [role=dialog] button',
+          ),
+        ].find((item) => item.offsetWidth && item.textContent.trim() === value),
       text,
     );
     assert.ok(el.asElement(), text);
@@ -128,9 +161,39 @@ test('save checked lessons across navigation and keep locked materials off the c
   await wait('Open first');
   await page.click('main summary');
   await page.type('main textarea', 'Private scratchpad');
-  await click('Run with AI');
-  await wait('A model reply');
-  assert.deepEqual(sent, [{ focus: 'standard' }]);
+  await click('Open terminal');
+  await wait('Plan the investigation');
+  await click('Plan the investigation');
+  await wait('Model reply for plan');
+  await click('Record finding');
+  await page.click('label:has(input[value="contradicted"])');
+  await page.click('input[value="B"]');
+  await page.type('#terminal-answer', '1');
+  await click('Challenge my finding');
+  await wait('Model reply for challenge');
+  await click('Check finding');
+  await wait('Check your evidence.');
+  assert.equal(completed.size, 0);
+  assert.equal(
+    await page.evaluate(() =>
+      document.body.innerText.includes('Draft a handoff'),
+    ),
+    false,
+  );
+  await page.click('input[value="B"]');
+  await page.click('input[value="A"]');
+  await click('Check finding');
+  await wait('One failure confirmed.');
+  await click('Draft a handoff');
+  await wait('Model reply for debrief');
+  assert.deepEqual(sent, [
+    { focus: 'plan' },
+    { focus: 'challenge', verdict: 'contradicted', evidence: ['B'] },
+    { focus: 'debrief', answer: '1', verdict: 'contradicted', evidence: ['A'] },
+  ]);
+  await click('Continue lesson');
+  await wait('Finding verified');
+  assert.equal(completed.size, 0);
   await page.click('main input[type=radio]');
   await click('Check answer');
   await wait('Not quite');
@@ -156,7 +219,9 @@ test('save checked lessons across navigation and keep locked materials off the c
   premium = true;
   await page.reload();
   await wait('Open advanced');
+  await click('Open terminal');
   await wait('Unlimited with Premium');
+  await click('Back to lesson');
   await page.click('main form label:last-child input');
   await click('Check answer');
   await wait('Path complete');

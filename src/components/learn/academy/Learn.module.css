@@ -57,9 +57,7 @@
 .sectionHead,
 .tools,
 .upgrade,
-.lessonNav,
-.reply b,
-.labSettings {
+.lessonNav {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -105,8 +103,7 @@
 .breadcrumb,
 .example figcaption,
 .example figcaption span,
-.feedback b,
-.lab h2 {
+.feedback b {
   display: inline-flex;
   gap: 8px;
   align-items: center;
@@ -309,7 +306,6 @@
 .summary,
 .prompt,
 .quiz,
-.lab,
 .notice {
   border: 1px solid var(--line);
   background: var(--panel);
@@ -384,7 +380,6 @@
 .note,
 .resultCount,
 .fine,
-.reply b,
 .prompt p {
   color: var(--muted);
 }
@@ -786,7 +781,6 @@
   margin: 10px 0;
   resize: vertical;
 }
-.lab,
 .quiz,
 .prompt {
   padding: 25px;
@@ -794,20 +788,6 @@
   font-size: 15px;
   line-height: 1.65;
 }
-.lab {
-  border-color: #433a62;
-  background: linear-gradient(118deg, #201e30, #1b1b24);
-}
-.article .lab h2 {
-  color: #d6ccff;
-}
-.labSettings {
-  justify-content: flex-start;
-  gap: 13px;
-  margin-top: 19px;
-  align-items: flex-end;
-}
-.labSettings label,
 .mobileSelect {
   color: #bfbeca;
   font-size: 13px;
@@ -819,9 +799,6 @@
   height: 42px;
   padding: 7px 33px 7px 11px;
 }
-.labSettings .copy {
-  min-height: 42px;
-}
 .fine {
   font-size: 13px;
   margin-top: 14px;
@@ -830,31 +807,14 @@
   color: #b7cfff;
   text-decoration: underline;
 }
-.review,
-.reply,
 .feedback,
 .failure {
   margin-top: 18px;
 }
-.review {
-  border-top: 1px solid #ffffff1a;
-  padding-top: 18px;
-}
-.reply {
-  border-radius: 9px;
-  padding: 17px;
-  background: #0d0d15a8;
-  white-space: pre-wrap;
-}
-.reply b,
-.review b,
 .feedback b {
   font-size: 14px;
   font-weight: 610;
   margin-bottom: 4px;
-}
-.reply b {
-  color: #c5bbff;
 }
 .quiz legend {
   margin-bottom: 15px;
@@ -1270,7 +1230,6 @@
     font-size: 12px;
     gap: 11px;
   }
-  .lab,
   .quiz,
   .prompt {
     padding: 18px 15px;
@@ -1283,15 +1242,6 @@
     font-size: 14px;
     gap: 10px;
     padding: 12px;
-  }
-  .labSettings {
-    gap: 9px;
-  }
-  .labSettings label {
-    width: 100%;
-  }
-  .labSettings .copy {
-    font-size: 12px;
   }
   .lessonNav {
     gap: 8px;

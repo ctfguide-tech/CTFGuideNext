@@ -117,7 +117,7 @@ function Syllabus({ path, catalog, focus }) {
           <div className={s.eyebrow}>{path.level} path</div>
           <h1>{path.title}</h1>
           <p>{path.description}</p>
-          <PathMeta path={path} />
+          <PathMeta path={path} terminalLabs />
         </div>
         <div className={s.pathArt}>
           <PathArt id={path.id} />

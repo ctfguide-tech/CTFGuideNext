@@ -10,6 +10,7 @@ export default function TerminalViewport({
   onReconnect,
   onRestart,
   onTerminate,
+  onPasteReady,
   showControls = true,
   disabled = false,
 }) {
@@ -27,6 +28,7 @@ export default function TerminalViewport({
     onReconnect,
     onRestart,
     onTerminate,
+    onPasteReady,
   });
 
   const displayMinutes =

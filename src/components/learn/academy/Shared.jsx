@@ -11,6 +11,7 @@ import {
   Crown,
   BookOpen,
   CircleCheck,
+  SquareTerminal,
 } from 'lucide-react';
 import { Context } from '@/context';
 import { StandardNav } from '@/components/StandardNav';
@@ -74,7 +75,7 @@ export function Breadcrumb({ path, current }) {
   );
 }
 
-export function PathMeta({ path }) {
+export function PathMeta({ path, terminalLabs = false }) {
   const lessons = allLessons(path);
   return (
     <div className={s.meta}>
@@ -90,6 +91,11 @@ export function PathMeta({ path }) {
         <Clock3 />
         {duration(lessons)}
       </span>
+      {terminalLabs && (
+        <span>
+          <SquareTerminal /> Terminal labs
+        </span>
+      )}
     </div>
   );
 }

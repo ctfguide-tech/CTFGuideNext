@@ -31,6 +31,9 @@ function attachSocketHandlers(socket, { termRef, fitAddonRef, wsRef, heartbeatRe
     }, 25000);
   };
 
+  // The gateway opens the socket before Docker attaches its PTY. Repeat the
+  // initial size once output confirms that the PTY can receive resize events.
+  let sizedPty = false;
   socket.onmessage = (event) => {
     if (!termRef.current) return;
     const msg = safeJsonParse(event.data, null);
@@ -39,6 +42,10 @@ function attachSocketHandlers(socket, { termRef, fitAddonRef, wsRef, heartbeatRe
       return;
     }
     if (msg.type === 'output' && typeof msg.data === 'string') {
+      if (!sizedPty && wsRef.current === socket) {
+        sizedPty = true;
+        fitAndSendResize(fitAddonRef, termRef, wsRef);
+      }
       termRef.current.write(msg.data);
     } else if (msg.type === 'error' && msg.message) {
       termRef.current.writeln(`\r\n\x1b[31m[error] ${msg.message}\x1b[0m`);
@@ -58,7 +65,7 @@ function attachSocketHandlers(socket, { termRef, fitAddonRef, wsRef, heartbeatRe
   };
 }
 
-export function useTerminalSession({ session, onReconnect, onRestart, onTerminate }) {
+export function useTerminalSession({ session, onReconnect, onRestart, onTerminate, onPasteReady }) {
   const containerRef = useRef(null);
   const termRef = useRef(null);
   const fitAddonRef = useRef(null);
@@ -81,6 +88,24 @@ export function useTerminalSession({ session, onReconnect, onRestart, onTerminat
       ? reconnectTarget.wsUrl
       : sessionWsUrl;
   const socketNonce = reconnectTarget.baseWsUrl === sessionWsUrl ? reconnectTarget.nonce : 0;
+
+  // Only offer a paste target for the connected native shell. Never execute
+  // the command or forward it to a different socket after a session switch.
+  useEffect(() => {
+    const term = termRef.current;
+    const socket = wsRef.current;
+    if (!onPasteReady || useIframeFallback || !termReady || status !== 'connected' ||
+        !term || socket?.readyState !== WebSocket.OPEN) return;
+    onPasteReady({
+      paste(command) {
+        if (socket !== wsRef.current || socket.readyState !== WebSocket.OPEN ||
+            term !== termRef.current || /[\r\n\u001b]/.test(command)) return;
+        term.paste(command);
+        term.focus();
+      },
+    });
+    return () => onPasteReady(null);
+  }, [onPasteReady, status, termReady, useIframeFallback, activeWsUrl, socketNonce]);
 
   useEffect(() => {
     const containerEl = containerRef.current;

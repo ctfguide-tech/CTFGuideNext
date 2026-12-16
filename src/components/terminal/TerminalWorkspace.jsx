@@ -125,14 +125,14 @@ function SessionBar({ workspace, target, challengeId }) {
           title={onTarget ? `New terminal for ${target}` : `Open ${target}`}
           className="flex shrink-0 items-center gap-1 rounded-md bg-blue-600 px-2 py-2 font-medium text-white hover:bg-blue-500 disabled:opacity-50">
           <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-          {onTarget ? 'New' : challengeId === 'playground' ? 'Playground' : 'This challenge'}
+          {onTarget ? 'New' : challengeId === 'playground' ? 'Playground' : challengeId.startsWith('learn-') ? 'This module' : 'This challenge'}
         </button>
       )}
     </div>
   );
 }
 
-function WorkspaceContent({ challengeId, challengeTitle, attachments, autoLaunch, resumeAny, onSessionChange }) {
+function WorkspaceContent({ challengeId, challengeTitle, attachments, autoLaunch, resumeAny, onSessionChange, onPasteReady }) {
   const workspace = useTerminalWorkspace({ challengeId, autoLaunch, resumeAny });
   const { catalog, busy, error, minutes, session, confirmation } = workspace;
   const target = challengeTitle || sessionTitle({ challengeId });
@@ -169,6 +169,7 @@ function WorkspaceContent({ challengeId, challengeTitle, attachments, autoLaunch
             onReconnect={() => workspace.attach(session.sessionId)}
             onRestart={workspace.askToRestart}
             onTerminate={() => workspace.askToStop(session)}
+            onPasteReady={current && !needsRestart && !busy ? onPasteReady : undefined}
           />
         </div>
       ) : (

@@ -306,7 +306,8 @@ export default function ModulesPage() {
         <div>
           <h1>Learn</h1>
           <p>
-            Build cybersecurity skills through guided lessons and hands-on labs.
+            Practice cybersecurity in a Linux terminal built into every guided
+            lesson.
           </p>
         </div>
         {data && !guest && data.completed.length > 0 && (

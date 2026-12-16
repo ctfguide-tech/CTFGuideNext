@@ -4,14 +4,12 @@ import Link from 'next/link';
 import {
   ArrowRight,
   ArrowLeft,
-  Check,
   ChevronRight,
   Circle,
   CircleCheck,
   Clock3,
-  Copy,
+  SquareTerminal,
   LockKeyhole,
-  Sparkles,
   BookOpen,
   List,
 } from 'lucide-react';
@@ -31,120 +29,9 @@ import {
   useCatalog,
   useResource,
 } from '@/components/learn/academy/learning';
+import CopyButton from '@/components/learn/academy/CopyButton';
+import TerminalLab from '@/components/learn/academy/TerminalLab';
 import s from '@/components/learn/academy/Learn.module.css';
-
-function CopyButton({ text, label }) {
-  const [status, setStatus] = useState('');
-  return (
-    <button
-      type="button"
-      className={s.copy}
-      onClick={async () => {
-        try {
-          await navigator.clipboard.writeText(text);
-          setStatus('Copied');
-        } catch {
-          setStatus('Select the text to copy');
-        }
-        setTimeout(() => setStatus(''), 2500);
-      }}
-    >
-      {status === 'Copied' ? <Check size={14} /> : <Copy size={14} />}{' '}
-      <span aria-live="polite">{status || label}</span>
-    </button>
-  );
-}
-
-function AiExercise({ lesson, initialUsage }) {
-  const [focus, setFocus] = useState('standard');
-  const [usage, setUsage] = useState(initialUsage);
-  const [running, setRunning] = useState(false);
-  const [answer, setAnswer] = useState(null);
-  const [failure, setFailure] = useState(null);
-  const styles = {
-    standard: 'Original prompt',
-    evidence: 'Cite the evidence',
-    uncertainty: 'Identify assumptions',
-  };
-  async function run() {
-    if (running) return;
-    setRunning(true);
-    setFailure(null);
-    const result = await submit(lesson.id, 'ai', { focus });
-    if (result.ok && result.data?.response) {
-      setAnswer({ text: result.data.response, focus });
-      setUsage(result.data.usage);
-    } else
-      setFailure(
-        result.data?.error || 'Unable to run this exercise. Please try again.',
-      );
-    setRunning(false);
-  }
-  return (
-    <section className={s.lab}>
-      <h2>
-        <Sparkles size={19} />
-        AI lab
-      </h2>
-      <p>{lesson.ai.prompt}</p>
-      <div className={s.labSettings}>
-        <label>
-          Focus
-          <select
-            value={focus}
-            disabled={running}
-            onChange={(e) => setFocus(e.target.value)}
-          >
-            {Object.entries(styles).map(([key, label]) => (
-              <option key={key} value={key}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <button
-          type="button"
-          className={s.primary}
-          onClick={run}
-          disabled={running || usage?.tokensRemaining === 0}
-        >
-          {running ? 'Running…' : 'Run with AI'} <ArrowRight size={15} />
-        </button>
-        <CopyButton
-          label="Copy prompt + example"
-          text={lesson.ai.prompt + '\n\n' + lesson.example}
-        />
-      </div>
-      <div className={s.fine}>
-        Only this prompt, focus and example go to the AI provider.{' '}
-        {usage?.unlimited ? (
-          'Unlimited with Premium.'
-        ) : (
-          <>
-            {usage?.tokensRemaining?.toLocaleString('en-US')} free AI tokens
-            left, shared with challenge hints.{' '}
-            <Link href={'/settings/billing?lesson=' + lesson.id}>
-              View Premium
-            </Link>
-          </>
-        )}
-      </div>
-      <div aria-live="polite">
-        {failure && <p className={s.failure}>{failure}</p>}
-        {answer && (
-          <div className={s.reply}>
-            <b>CTFGuide AI · {styles[answer.focus]}</b>
-            <p>{answer.text}</p>
-          </div>
-        )}
-      </div>
-      <div className={s.review}>
-        <b>Check the response</b>
-        <p>{lesson.ai.review}</p>
-      </div>
-    </section>
-  );
-}
 
 function KnowledgeCheck({ lesson, onPass }) {
   const [answer, setAnswer] = useState(null);
@@ -282,6 +169,7 @@ function Lesson({ catalog, guest, path, unit, item }) {
     !guest && !locked ? '/learning/lessons/' + id : null,
   );
   const lesson = state.data?.lesson;
+  const [labOpen, setLabOpen] = useState(false);
   const [passed, setPassed] = useState(false);
   const completed = new Set(catalog.completed);
   if (passed) completed.add(id);
@@ -295,6 +183,14 @@ function Lesson({ catalog, guest, path, unit, item }) {
   const nextLocked =
     !catalog.isPremium &&
     path.modules.some((m) => m.premium && m.lessons.includes(next));
+  const lab = lesson?.terminal && (
+    <TerminalLab
+      lesson={lesson}
+      initialUsage={catalog.usage}
+      open={labOpen}
+      setOpen={setLabOpen}
+    />
+  );
   return (
     <>
       <Breadcrumb path={path} current={unit.title} />
@@ -309,6 +205,19 @@ function Lesson({ catalog, guest, path, unit, item }) {
               <Clock3 /> {item.minutes} min
             </span>
             <Access premium={unit.premium} locked={locked} />
+            {lesson?.terminal && (
+              <button
+                type="button"
+                className={s.textLink}
+                aria-haspopup="dialog"
+                onClick={() => setLabOpen(true)}
+              >
+                <SquareTerminal />{' '}
+                {lesson.terminal.investigation
+                  ? 'AI investigation'
+                  : 'Terminal lab'}
+              </button>
+            )}
             {completed.has(id) && (
               <span className={s.green}>
                 <CircleCheck />
@@ -336,17 +245,24 @@ function Lesson({ catalog, guest, path, unit, item }) {
                 <>
                   <p className={s.intro}>{lesson.intro}</p>
                   <p>{lesson.concept}</p>
+                  {lesson.terminal?.investigation && lab}
                   <figure className={s.example}>
                     <figcaption>
                       <span>
                         <BookOpen size={16} />
-                        Example
+                        {lesson.terminal?.investigation
+                          ? 'Knowledge check example'
+                          : 'Example'}
                       </span>
                       <CopyButton text={lesson.example} label="Copy" />
                     </figcaption>
                     <pre tabIndex={0}>{lesson.example}</pre>
                   </figure>
-                  <h2>Try it yourself</h2>
+                  <h2>
+                    {lesson.terminal?.investigation
+                      ? 'Review the example'
+                      : 'Try it yourself'}
+                  </h2>
                   <p>{lesson.exercise}</p>
                   <details className={s.notes}>
                     <summary>Scratchpad</summary>
@@ -360,9 +276,7 @@ function Lesson({ catalog, guest, path, unit, item }) {
                       They are never sent to AI.
                     </div>
                   </details>
-                  {lesson.ai && (
-                    <AiExercise lesson={lesson} initialUsage={catalog.usage} />
-                  )}
+                  {!lesson.terminal?.investigation && lab}
                   <KnowledgeCheck
                     lesson={lesson}
                     onPass={() => setPassed(true)}
