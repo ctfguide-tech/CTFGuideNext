@@ -1,5 +1,6 @@
 function getTermBaseUrl() {
   const raw =
+    process.env.NEXT_PUBLIC_TERMINAL_GATEWAY_URL ||
     process.env.NEXT_PUBLIC_TERM_URL ||
     process.env.NEXT_PUBLIC_DOCKET_URL ||
     'http://localhost:3002';
