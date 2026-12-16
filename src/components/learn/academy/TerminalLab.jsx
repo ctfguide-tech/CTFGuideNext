@@ -129,6 +129,24 @@ function DesktopGuide({ desktop, target, reveal }) {
 }
 
 const tools = {
+  incident: {
+    name: 'Incident response',
+    openLabel: 'Open response console',
+    guide: {
+      title: 'Follow the live requests',
+      note: (
+        <>
+          Watch the device, session and status columns as requests arrive. To
+          compare the raw events, open the desktop terminal and read{' '}
+          <code>~/access.jsonl</code>.
+        </>
+      ),
+      launch:
+        'The private desktop runs a local web service and a response console. Record the containment receipt under Your finding.',
+      example: 'Access log example',
+      exercise: 'Verify containment',
+    },
+  },
   wireshark: {
     name: 'Wireshark',
     guide: {
@@ -206,11 +224,16 @@ function LabWindow({ lesson, desktop, close, review, children }) {
   const { terminal } = lesson;
   const { investigation } = terminal;
   const tool = desktop && desktopTool(lesson);
+  const incident = desktop?.tool === 'incident';
   const [finding, setFinding] = useState(false);
   const back = useRef(null);
   const [target, setTarget] = useState(null);
   const [collapsed, setCollapsed] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  function showFinding() {
+    setFinding(true);
+    if (incident) setExpanded(false);
+  }
   const SizeIcon = expanded ? Minimize2 : Maximize2;
   return (
     <Dialog open onClose={close} initialFocus={back} className={s.dialog}>
@@ -275,11 +298,11 @@ function LabWindow({ lesson, desktop, close, review, children }) {
                   </button>
                 )}
               </div>
-              {investigation && (
+              {(investigation || incident) && (
                 <div
                   className={s.sections}
                   role="group"
-                  aria-label="Investigation"
+                  aria-label={incident ? 'Incident response' : 'Investigation'}
                 >
                   <button
                     type="button"
@@ -291,7 +314,7 @@ function LabWindow({ lesson, desktop, close, review, children }) {
                   <button
                     type="button"
                     aria-pressed={finding}
-                    onClick={() => setFinding(true)}
+                    onClick={showFinding}
                   >
                     2. Your finding
                   </button>
@@ -344,8 +367,10 @@ function LabWindow({ lesson, desktop, close, review, children }) {
                           />
                         </details>
                         <Reviewer review={review} focus="plan" />
-                        <NextSection onClick={() => setFinding(true)} />
+                        <NextSection onClick={showFinding} />
                       </>
+                    ) : incident ? (
+                      <NextSection onClick={showFinding} />
                     ) : (
                       <>
                         {tool?.guide ? null : desktop ? (
@@ -369,7 +394,19 @@ function LabWindow({ lesson, desktop, close, review, children }) {
                   </>
                 ) : (
                   <>
-                    <Claim investigation={investigation} />
+                    {incident ? (
+                      <>
+                        <h3>Containment receipt</h3>
+                        <p>
+                          Check the requests after your action. The lost tablet
+                          (K-17) should receive <strong>403</strong> while the
+                          workstation (WS-04) still receives{' '}
+                          <strong>200</strong>.
+                        </p>
+                      </>
+                    ) : (
+                      <Claim investigation={investigation} />
+                    )}
                     {children}
                   </>
                 )}
@@ -502,7 +539,8 @@ export default function TerminalLab({
             >
               {desktopOnly ? (
                 <>
-                  Open {tool.name} <ArrowUpRight size={16} />
+                  {tool.openLabel || 'Open ' + tool.name}{' '}
+                  <ArrowUpRight size={16} />
                 </>
               ) : (
                 <>
@@ -581,11 +619,13 @@ export default function TerminalLab({
                 <button className={s.launch} type="submit" disabled={!canCheck}>
                   {pending
                     ? 'Checking…'
-                    : desktopOnly
-                      ? 'Check answer'
-                      : investigation
-                        ? 'Check finding'
-                        : 'Check output'}
+                    : desktop?.tool === 'incident'
+                      ? 'Verify receipt'
+                      : desktopOnly
+                        ? 'Check answer'
+                        : investigation
+                          ? 'Check finding'
+                          : 'Check output'}
                 </button>
               )}
             </div>

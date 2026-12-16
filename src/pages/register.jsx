@@ -1,4 +1,4 @@
-import { learningDestination } from '@/utils/lessonReturn';
+import { lessonDestination } from '@/utils/lessonReturn';
 import { useRouter } from 'next/router';
 import Link from 'next/link';
 import { useState } from 'react';
@@ -124,7 +124,7 @@ export default function Register() {
           </>
         ) : (
           <>
-            Already have an account? <Link href={learningDestination(router.query, '/login')}>Sign in</Link>
+            Already have an account? <Link href={lessonDestination(router.query.lesson, '/login')}>Sign in</Link>
           </>
         )
       }

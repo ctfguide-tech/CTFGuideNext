@@ -1,4 +1,4 @@
-import { learningDestination } from '@/utils/lessonReturn';
+import { lessonDestination } from '@/utils/lessonReturn';
 import { useRouter } from 'next/router';
 import Link from 'next/link';
 import { useContext, useState } from 'react';
@@ -66,7 +66,7 @@ export default function Login() {
       state.setUsername(body.username);
       state.setProfilePic(body.profileImage);
       state.setAccountType(body.accountType);
-      await router.push(learningDestination(router.query));
+      await router.push(lessonDestination(router.query.lesson));
     } catch {
       setError('Could not sign in. Check your connection and try again.');
     } finally {
@@ -90,7 +90,7 @@ export default function Login() {
       heading="Welcome back"
       intro={
         <>
-          New to CTFGuide? <Link href={learningDestination(router.query, '/register')}>Create an account</Link>
+          New to CTFGuide? <Link href={lessonDestination(router.query.lesson, '/register')}>Create an account</Link>
         </>
       }
       busy={busy}

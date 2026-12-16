@@ -221,6 +221,9 @@
   font-size: 14px;
   line-height: 1.5;
 }
+.steps + .launch {
+  margin-top: 18px;
+}
 .steps li {
   min-width: 0;
 }

@@ -32,7 +32,7 @@ import {
   useResource,
 } from '@/components/learn/academy/learning';
 import PathArt, { palette } from '@/components/learn/academy/PathArt';
-import LabLibrary from '@/components/learn/arena/LabLibrary';
+import LabLibrary from '@/components/learn/academy/LabLibrary';
 import EarnedCertificates from '@/components/learn/academy/EarnedCertificates';
 import c from '@/components/learn/academy/EarnedCertificates.module.css';
 import s from '@/components/learn/academy/Learn.module.css';

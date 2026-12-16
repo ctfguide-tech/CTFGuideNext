@@ -42,6 +42,14 @@ const cases = [
     placeholder: 'HH:MM:SS in UTC',
     answer: '03:08:11',
   },
+  {
+    id: 'live-containment',
+    tool: 'incident',
+    label: 'Incident response',
+    file: 'incident.json',
+    placeholder: 'IR-XXXXXXXX',
+    answer: 'IR-1234ABCD',
+  },
 ];
 
 function mockDesktop() {
@@ -100,6 +108,8 @@ async function checkDesktop(
   t,
   { id, tool, label, file, filter, placeholder, answer },
 ) {
+  const incident = tool === 'incident';
+  const open = incident ? 'Open response console' : 'Open ' + label;
   const summary = {
     id,
     title: 'Review ' + file,
@@ -118,15 +128,20 @@ async function checkDesktop(
     tool,
     placeholder,
     files: [file],
-    steps: [
-      {
-        title: 'Look at the evidence',
-        note: 'Select the first record.',
-        // Even malformed lesson data must never turn another app into a filter target.
-        filter: filter || 'unexpected-filter',
-      },
-      { title: 'Compare the results', note: 'Review both entries.' },
-    ],
+    steps: incident
+      ? [
+          { title: 'Check the log', note: 'Compare both sessions.' },
+          { title: 'Confirm the response', note: 'Review the new requests.' },
+        ]
+      : [
+          {
+            title: 'Look at the evidence',
+            note: 'Select the first record.',
+            // Even malformed lesson data must never turn another app into a filter target.
+            filter: filter || 'unexpected-filter',
+          },
+          { title: 'Compare the results', note: 'Review both entries.' },
+        ],
   };
   const lesson = {
     ...summary,
@@ -140,7 +155,7 @@ async function checkDesktop(
       goal: 'Compare two entries.',
       files: desktop.files,
       steps: [],
-      verify: 'Which value changed?',
+      verify: incident ? 'Enter the console receipt.' : 'Which value changed?',
       desktop,
     },
   };
@@ -236,7 +251,7 @@ async function checkDesktop(
 
   const button = (name) => '::-p-aria([role="button"][name="' + name + '"])';
   await page.goto(new URL('/learn/lessons/' + lesson.id, base).href);
-  await page.waitForSelector(button('Open ' + label), { visible: true });
+  await page.waitForSelector(button(open), { visible: true });
   assert.ok(
     await page.$('::-p-aria([role="heading"][name="' + label + ' lab"])'),
   );
@@ -252,7 +267,7 @@ async function checkDesktop(
   assert.equal(await page.$(button('Open terminal')), null);
   assert.equal(await page.$('main input[name="answer"]'), null);
   assert.deepEqual(launches, []);
-  await page.click(button('Open ' + label));
+  await page.click(button(open));
   await page.waitForSelector(
     '[aria-label="Interactive Linux desktop"] canvas',
     {
@@ -270,7 +285,36 @@ async function checkDesktop(
     assert.ok(guide.includes(title), title);
     assert.ok(guide.includes(note), note);
   }
-  assert.ok(guide.includes(lesson.terminal.verify));
+  if (incident) {
+    assert.match(guide, /access\.jsonl/);
+    assert.equal(await page.$('#terminal-answer'), null);
+    await page.click(button('Record finding'));
+    await page.waitForSelector('#terminal-answer', { visible: true });
+    assert.match(
+      await page.$eval('#lab-guide', (el) => el.innerText),
+      /K-17.*403.*WS-04.*200/s,
+    );
+    await page.click(button('1. Investigate'));
+    await page.setViewport({ width: 390, height: 844 });
+    await page.click(button('Expand instructions'));
+    await page.click(button('2. Your finding'));
+    await page.waitForSelector(
+      '[aria-label="Interactive Linux desktop"] canvas',
+      { visible: true },
+    );
+    await page.waitForSelector(button('Verify receipt'), { visible: true });
+    assert.ok(
+      await page.evaluate(
+        () =>
+          document.querySelector('[role="dialog"]').scrollWidth <= innerWidth,
+      ),
+    );
+  }
+  assert.ok(
+    (await page.$eval('#lab-guide', (el) => el.innerText)).includes(
+      lesson.terminal.verify,
+    ),
+  );
   assert.equal(
     await page.$eval('#terminal-answer', (input) => input.placeholder),
     placeholder,
@@ -291,7 +335,8 @@ async function checkDesktop(
     ]);
   } else {
     assert.doesNotMatch(guide, /display filters|Wireshark|Fill filter/i);
-    assert.match(guide, tool === 'exiftool' ? /ExifTool/ : /Browse Data/);
+    if (!incident)
+      assert.match(guide, tool === 'exiftool' ? /ExifTool/ : /Browse Data/);
     assert.deepEqual(await page.evaluate(() => window.keyDowns), []);
   }
   const submit = '[role="dialog"] form button[type="submit"]:enabled';
