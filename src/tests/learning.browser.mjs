@@ -70,6 +70,8 @@ test('save checked lessons across navigation and keep locked materials off the c
     if (req.headers().authorization !== 'Bearer local-test')
       return json({}, 401);
     const usage = { tokensRemaining: 9500, unlimited: premium };
+    if (pathname.endsWith('/access'))
+      return json({ isPremium: premium, trialEligible: !premium, premiumUntil: null });
     if (pathname.endsWith('/catalog'))
       return json({
         paths: [path],
@@ -209,7 +211,9 @@ test('save checked lessons across navigation and keep locked materials off the c
   await click('Check answer');
   await wait('Next Premium lesson');
   await click('Next Premium lesson');
-  await wait('View Premium plan');
+  await wait('Review free trial');
+  const offer = await page.$eval('main a[href^="/settings/billing?lesson="]', (a) => a.getAttribute('href'));
+  assert.equal(offer, '/settings/billing?lesson=advanced');
   assert.deepEqual(fetched, ['first', 'second']);
   assert.equal(await page.$('main pre'), null);
   assert.equal(

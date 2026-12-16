@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import api, { findSession, sessionTitle } from '../utils/terminal-api.js';
+import api, { findSession, getInfrastructure, sessionTitle } from '../utils/terminal-api.js';
 
 const prior = { sessionId: 'existing', challengeId: 'old-id', challengeTitle: 'Winter' };
 const target = { sessionId: 'another', challengeId: 'target-id', challengeTitle: 'Spring' };
@@ -21,6 +21,21 @@ function recordRequests(t, responses) {
 }
 
 describe('terminal session client', () => {
+  it('requests an uncached admin snapshot with the session bearer token and abort signal', async (t) => {
+    const controller = new AbortController();
+    const fetch = t.mock.method(globalThis, 'fetch', async (url, options) => {
+      assert.equal(new URL(url).pathname, '/api/v1/sessions/infrastructure');
+      assert.equal(options.method, 'GET');
+      assert.equal(options.headers.Authorization, 'Bearer admin-token');
+      assert.equal(options.cache, 'no-store');
+      assert.equal(options.signal, controller.signal);
+      return Response.json({ error: 'Admin only' }, { status: 403 });
+    });
+    await assert.rejects(getInfrastructure(''), /Sign in/);
+    await assert.rejects(getInfrastructure('admin-token', controller.signal), { status: 403 });
+    assert.equal(fetch.mock.callCount(), 1);
+  });
+
   it('surfaces a conflict without stopping or overwriting any workspace', async (t) => {
     const conflict = { code: 'SESSION_LIMIT', limit: 1, sessions: [prior] };
     const requests = recordRequests(t, [[409, conflict]]);

@@ -2,7 +2,7 @@ import Head from 'next/head';
 import { useRouter } from 'next/router';
 import Link from 'next/link';
 import { useContext, useState } from 'react';
-import { ChartNoAxesCombined, Inbox, LockKeyhole, RefreshCw, Settings2, X } from 'lucide-react';
+import { ChartNoAxesCombined, Inbox, LockKeyhole, RefreshCw, Server, Settings2, X } from 'lucide-react';
 import { Context } from '@/context';
 import { StandardNav } from '@/components/StandardNav';
 import { Footer } from '@/components/Footer';
@@ -12,10 +12,12 @@ import { useModerationData, useOverview } from '@/components/extracted/shard-09/
 import { ModerationActionsPanel } from '@/components/extracted/shard-09/ModerationActionsPanel';
 import { ModerationQueuesPanel } from '@/components/extracted/shard-09/ModerationQueuesPanel';
 import { ModerationOverview, formatNumber } from '@/components/moderation/ModerationOverview';
+import { Infrastructure, useInfrastructure } from '@/components/moderation/Infrastructure';
 import styles from '@/components/moderation/Moderation.module.css';
 
 const tabs = [
   ['overview', 'Overview', ChartNoAxesCombined],
+  ['infrastructure', 'Infrastructure', Server],
   ['queue', 'Review queue', Inbox],
   ['tools', 'Actions', Settings2],
 ];
@@ -67,14 +69,23 @@ function AdminPanel() {
   const queueCount = queues.reports.length + queues.pendingChallenges.length;
   const totals = overview?.totals;
   const showingStats = tab === 'overview';
-  const busy = showingStats ? refreshing : queueState === 'loading';
+  const showingInfra = tab === 'infrastructure';
+  const infra = useInfrastructure(showingInfra);
+  const busy = showingInfra ? infra.refreshing : showingStats ? refreshing : queueState === 'loading';
+  function refreshTab() {
+    if (showingInfra) return infra.refresh();
+    if (showingStats) refresh();
+    refreshQueues();
+  }
 
   return (
     <>
       <header className={styles.header}>
         <div>
           <h1>Moderation</h1>
-          {totals && (
+          {showingInfra ? (
+            <p className={styles.summary}>Terminal gateway · Refreshes every 30s</p>
+          ) : totals && (
             <p className={styles.summary}>
               <span>{formatNumber(totals.users)} users</span>
               <span>{formatNumber(totals.challenges)} challenges</span>
@@ -87,7 +98,7 @@ function AdminPanel() {
             {showingStats && overview && (
               <span>Updated {new Date(overview.generatedAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' })} UTC</span>
             )}
-            <button type="button" aria-label="Refresh" disabled={busy} onClick={() => { if (showingStats) refresh(); refreshQueues(); }}>
+            <button type="button" aria-label="Refresh" disabled={busy} onClick={refreshTab}>
               <RefreshCw size={15} aria-hidden="true" className={busy ? 'motion-safe:animate-spin' : ''} />
               <span>Refresh</span>
             </button>
@@ -124,6 +135,16 @@ function AdminPanel() {
         <>
           {error && <ErrorNotice retry={refresh}>Couldn’t refresh the overview.{overview && ' Showing the last successful update.'}</ErrorNotice>}
           {overview ? <ModerationOverview overview={overview} /> : !error && <Loading />}
+        </>
+      )}
+      {showingInfra && (
+        <>
+          {infra.error && (
+            <ErrorNotice retry={infra.refresh}>
+              {infra.error}{infra.snapshot && ' Showing the last successful update.'}
+            </ErrorNotice>
+          )}
+          {infra.snapshot ? <Infrastructure snapshot={infra.snapshot} /> : !infra.error && <Loading />}
         </>
       )}
       {tab === 'queue' && (queueState === 'error'

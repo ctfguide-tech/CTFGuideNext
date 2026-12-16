@@ -41,6 +41,37 @@ function overview(range, empty) {
   };
 }
 
+function infrastructure(mode) {
+  const partial = mode === 'partial';
+  const empty = mode === 'empty';
+  const baseTime = Date.now() - (partial ? 180000 : 0);
+  const time = minutes => new Date(baseTime + minutes * 60000).toISOString();
+  const mib = 1024 ** 2;
+  const workspaces = empty ? [] : [
+    { id: 'display-1', title: 'Practice terminal', kind: 'terminal', connected: true,
+      startedAt: time(-8), lastActivityAt: time(-1), expiresAt: time(52),
+      cpuCores: partial ? null : 0.5, memoryBytes: 78 * mib, cpuLimitCores: 1, memoryLimitBytes: 1024 * mib },
+    { id: 'display-2', title: 'Incident response desk', kind: 'desktop', connected: false,
+      startedAt: time(-26), lastActivityAt: time(-4), expiresAt: time(94),
+      cpuCores: 0.25, memoryBytes: 512 * mib, cpuLimitCores: 1, memoryLimitBytes: 1024 * mib },
+  ];
+  const sessions = { active: workspaces.length, totalConnected: empty ? 0 : 1, learners: empty ? 0 : 1,
+    terminals: empty ? 0 : 1, desktops: empty ? 0 : 1, limit: 50, desktopLimit: 6 };
+  const compute = { cpuCores: partial ? null : empty ? 0 : 0.75, cpuLimitCores: empty ? 0 : 2,
+    memoryBytes: empty ? 0 : 590 * mib, memoryLimitBytes: empty ? 0 : 2048 * mib,
+    sampled: workspaces.length - Number(partial), failed: Number(partial) };
+  const history = empty ? [] : [-3, -2, -1].map((offset, index) => ({
+    at: time(offset), active: index + 2, connected: index + 1, terminals: index + 1, desktops: 1,
+    cpuCores: 0.25 * index, memoryBytes: (500 + index * 30) * mib,
+  }));
+  history.push({ at: time(0), active: sessions.active, connected: sessions.totalConnected,
+    terminals: sessions.terminals, desktops: sessions.desktops, cpuCores: compute.cpuCores, memoryBytes: compute.memoryBytes });
+  return {
+    sampledAt: time(0), startedAt: time(-48),
+    sessions, compute, workspaces, history,
+  };
+}
+
 async function openModeration(t, viewport, role = 'ADMIN') {
   const browser = await puppeteer.launch();
   t.after(() => browser.close());
@@ -68,9 +99,14 @@ async function openModeration(t, viewport, role = 'ADMIN') {
     if (pathname === '/api/auth/session') return json({ token: 'test-only' });
     if (pathname.endsWith('/account')) return json({ username: 'reviewer', role });
     if (pathname.endsWith('/account/notifications')) return json([]);
-    if (/\/(admin\/overview|reports|pending|challenges\/example)$/.test(pathname)) {
+    if (/\/(admin\/overview|reports|pending|challenges\/example|api\/v1\/sessions\/infrastructure)$/.test(pathname)) {
       state.reads.push(pathname);
       if (req.headers().authorization !== 'Bearer test-only') return json({}, 401);
+      if (pathname.endsWith('/infrastructure')) {
+        if (state.infra === 'denied') return json({}, 403);
+        if (state.infra === 'error') return json({}, 503);
+        return json(infrastructure(state.infra));
+      }
       if (pathname.endsWith('/reports')) return json(state.emptyQueues ? [] : [report]);
       if (pathname.endsWith('/pending')) return json(state.emptyQueues ? [] : [pending]);
       if (pathname.endsWith('/challenges/example')) return json({ body: { ...pending, basePoints: 200 } });
@@ -102,6 +138,61 @@ test('non-admin accounts never request moderation data', async (t) => {
 });
 
 for (const viewport of [{ width: 360, height: 800 }, { width: 1440, height: 900 }]) {
+  test(`infrastructure snapshots, sorting and recovery at ${viewport.width}px`, async (t) => {
+    const { page, state } = await openModeration(t, viewport);
+    const route = '/moderation?tab=infrastructure';
+    const text = selector => page.$eval(selector, el => el.innerText.trim());
+    const waitFor = value => page.waitForFunction(value =>
+      document.querySelector('main').innerText.includes(value), {}, value);
+    const refresh = async mode => {
+      state.infra = mode;
+      await page.locator('main [aria-label="Refresh"]').click();
+    };
+    const first = 'table[aria-label="Running workspaces"] tbody tr:first-child';
+    const samples = () => state.reads.filter(path => path.endsWith('/infrastructure')).length;
+    await page.waitForSelector('#activity-chart');
+    assert.equal(samples(), 0);
+    await page.click(nav + ' a[href="' + route + '"]');
+    await page.waitForSelector('#resource-chart svg.recharts-surface');
+    await checkLayout(page, route);
+    assert.equal(await text('#terminals-value'), '1');
+    assert.equal(await text('#desktops-value'), '1');
+    assert.equal(await text('#cpuCores-value'), '0.75 cores');
+    assert.equal(await text('#memoryBytes-value'), '590 MiB');
+    assert.match(await text('main'), /Compute sampled at \d{2}:\d{2}:\d{2} UTC/);
+    assert.match(await text('[aria-labelledby="capacity-heading"]'), /Running desktops/);
+    assert.match(await text('[aria-labelledby="workspaces-heading"]'), /all running workspaces on this gateway/);
+    assert.match(await text(first), /Incident response desk/);
+    await page.click('[aria-label="Gateway metric"] [aria-label="CPU usage"]');
+    assert.equal(await text('#resource-heading'), 'CPU usage');
+    await page.select('select[aria-label="Sort workspaces"]', 'cpuCores');
+    assert.match(await text(first), /Practice terminal/);
+    await page.click('[aria-label="Workspace type"] button::-p-text(Desktops)');
+    assert.match(await text(first), /Disconnected/);
+    assert.equal((await page.$$('table tbody tr')).length, 1);
+    await refresh('partial');
+    await waitFor('Complete readings for 1 of 2 workspaces');
+    assert.equal(await text('#cpuCores-value'), '—');
+    assert.equal(await text('#memoryBytes-value'), '590 MiB');
+    assert.match(await text('main'), /Out of date/);
+    await checkLayout(page, route);
+    await refresh('error');
+    await waitFor('Showing the last successful update');
+    assert.ok(await page.$(first));
+    await refresh('denied');
+    await waitFor('Administrator access is required');
+    assert.equal(await page.$(first), null);
+    await refresh('empty');
+    await waitFor('No workspaces running');
+    assert.match(await text('main'), /Collecting history/);
+    assert.equal(await text('#terminals-value'), '0');
+    assert.equal(await text('#cpuCores-value'), '0 cores');
+    assert.equal(await text('#memoryBytes-value'), '0 B');
+    assert.equal(await page.$('main [role="alert"]'), null);
+    assert.ok(samples() >= 5);
+    assert.deepEqual(state.writes, []);
+  });
+
   test(`moderation overview, queue and actions at ${viewport.width}px`, async (t) => {
     const { page, state } = await openModeration(t, viewport);
     const text = (selector) => page.$eval(selector, (el) => el.innerText.trim());

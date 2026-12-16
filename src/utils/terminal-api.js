@@ -7,7 +7,7 @@ function getTermBaseUrl() {
   return raw.replace(/\/+$/, '');
 }
 
-async function termRequest(path, method, token, body) {
+async function termRequest(path, method, token, body, signal) {
   if (!token) throw new Error('Sign in to use the terminal.');
   const response = await fetch(`${getTermBaseUrl()}/api/v1/sessions${path}`, {
     method,
@@ -17,6 +17,7 @@ async function termRequest(path, method, token, body) {
     },
     body: body && JSON.stringify(body),
     cache: 'no-store',
+    signal,
   });
   const data = await response.json().catch(() => null);
   if (!response.ok || !data) {
@@ -33,6 +34,8 @@ async function termRequest(path, method, token, body) {
 }
 
 export const listSessions = (token) => termRequest('', 'GET', token);
+export const getInfrastructure = (token, signal) =>
+  termRequest('/infrastructure', 'GET', token, undefined, signal);
 export const getSession = (id, token) => termRequest('/' + encodeURIComponent(id), 'GET', token);
 export const restartSession = (id, token) =>
   termRequest('/' + encodeURIComponent(id) + '/restart', 'POST', token, {});

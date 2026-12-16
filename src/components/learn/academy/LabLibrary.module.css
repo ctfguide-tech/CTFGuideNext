@@ -1,11 +1,28 @@
 .libraryHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 24px;
+  flex-wrap: wrap;
   margin-bottom: 18px;
 }
-.libraryHead > div {
+.libraryHead > div:first-child {
+  flex: 1 1 420px;
+}
+.title {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 10px;
+}
+.offer {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+}
+.offer small {
+  color: var(--muted);
+  font-size: 12px;
 }
 .libraryHead p {
   margin-top: 5px;
@@ -143,6 +160,11 @@
   }
 }
 @media (max-width: 600px) {
+  .offer {
+    width: 100%;
+    justify-items: stretch;
+    text-align: center;
+  }
   .cases {
     gap: 10px;
   }

@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { useContext } from 'react';
 import { ArrowRight, Crown } from 'lucide-react';
+import { useProPlan } from '@/utils/useProPlan';
 import { Context } from '@/context';
 
 export function ProBenefitLink({ children, className = '' }) {
@@ -20,7 +21,8 @@ export function ProBenefitLink({ children, className = '' }) {
 }
 
 export function UpgradeProLink({ role }) {
-  if (role !== 'USER') return null;
+  const { trialEligible, premium } = useProPlan({ enabled: role === 'USER' });
+  if (role !== 'USER' || premium) return null;
 
   return (
     <Link
@@ -28,7 +30,7 @@ export function UpgradeProLink({ role }) {
       className="inline-flex h-9 items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-amber-200/80 bg-gradient-to-br from-amber-100 via-amber-300 to-amber-400 px-3 text-sm font-[600] text-amber-950 shadow-sm shadow-amber-500/10 transition-[filter,box-shadow] hover:shadow-md hover:shadow-amber-500/20 hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-amber-300"
     >
       <Crown className="h-4 w-4" strokeWidth={2.25} aria-hidden="true" />
-      Upgrade to Pro
+      {trialEligible ? 'Try Pro free' : 'Upgrade to Pro'}
     </Link>
   );
 }

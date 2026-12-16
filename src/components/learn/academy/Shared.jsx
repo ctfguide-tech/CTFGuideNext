@@ -15,6 +15,7 @@ import {
   Monitor,
 } from 'lucide-react';
 import { Context } from '@/context';
+import { useProPlan } from '@/utils/useProPlan';
 import { StandardNav } from '@/components/StandardNav';
 import { Footer } from '@/components/Footer';
 import { allLessons, duration, pathUrl } from './learning';
@@ -152,6 +153,9 @@ export function Progress({ done, total }) {
 
 export function AccountPrompt({ id, premium = false, guest }) {
   const query = id ? '?lesson=' + encodeURIComponent(id) : '';
+  const { plan, trialEligible } = useProPlan({ enabled: premium && !guest });
+  const showTrial =
+    premium && !guest && plan === 'USER' && trialEligible === true;
   return (
     <div className={s.prompt}>
       {premium ? (
@@ -160,14 +164,18 @@ export function AccountPrompt({ id, premium = false, guest }) {
         <BookOpen size={26} className={s.blue} />
       )}
       <h2>
-        {premium
-          ? 'Unlock this lesson with CTFGuide Premium'
-          : 'Start learning for free'}
+        {showTrial
+          ? 'Try CTFGuide Pro free for 2 days'
+          : premium
+            ? 'Unlock this lesson with CTFGuide Premium'
+            : 'Start learning for free'}
       </h2>
       <p>
-        {premium
-          ? 'Premium lessons and unlimited AI exercises are included with CTFGuide Pro. Your progress stays saved if you switch plans.'
-          : 'Create a free account to open lessons, try the exercises and pick up where you left off.'}
+        {showTrial
+          ? 'Unlock this lesson, explore exclusive desktop labs and keep up to three terminals running at once.'
+          : premium
+            ? 'Premium lessons and unlimited AI exercises are included with CTFGuide Pro. Your progress stays saved if you switch plans.'
+            : 'Create a free account to open lessons, try the exercises and pick up where you left off.'}
       </p>
       {guest ? (
         <div className={s.actions}>
@@ -178,6 +186,16 @@ export function AccountPrompt({ id, premium = false, guest }) {
             Sign in
           </Link>
         </div>
+      ) : showTrial ? (
+        <>
+          <Link className={s.primary} href={'/settings/billing' + query}>
+            Review free trial <ArrowRight size={16} aria-hidden />
+          </Link>
+          <div className={s.fine}>
+            Card required. Pro renews automatically unless you cancel before the
+            trial ends.
+          </div>
+        </>
       ) : (
         <Link className={s.primary} href={'/settings/billing' + query}>
           View Premium plan <ArrowRight size={16} />

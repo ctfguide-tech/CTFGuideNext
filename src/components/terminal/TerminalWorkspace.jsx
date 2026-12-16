@@ -1,8 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
+import Link from 'next/link';
+import { useRouter } from 'next/router';
 import { Dialog } from '@headlessui/react';
-import { Monitor, Plus, TerminalSquare, TriangleAlert, X } from 'lucide-react';
+import { ArrowRight, Monitor, Plus, TerminalSquare, TriangleAlert, X } from 'lucide-react';
 import { findSession, sessionTitle } from '@/utils/terminal-api';
+import { lessonSlug } from '@/utils/proCheckout';
+import { useProPlan } from '@/utils/useProPlan';
 import { ProBenefitLink } from '@/components/nav/UpgradeProLink';
 import { useTerminalWorkspace } from './useTerminalWorkspace';
 
@@ -14,6 +18,33 @@ function labelFor(item, sessions) {
   return sessions.filter((s) => sessionTitle(s) === title).length > 1
     ? `${title} · ${item.sessionId.slice(0, 4)}`
     : title;
+}
+
+function SessionLimitOffer() {
+  const { pathname, query } = useRouter();
+  const { plan, trialEligible } = useProPlan();
+  if (plan && plan !== 'USER') return null;
+  if (plan !== 'USER' || trialEligible !== true) {
+    return (
+      <ProBenefitLink className="mt-2">
+        Keep up to 3 terminals open with Pro
+      </ProBenefitLink>
+    );
+  }
+
+  const lesson = pathname === '/learn/lessons/[id]' && lessonSlug(query.id);
+  return (
+    <div className="mt-4 rounded-lg border border-neutral-700 bg-neutral-950/50 px-3 py-2.5 text-sm">
+      <p>Keep this session and run up to three terminals at once.</p>
+      <Link
+        href={lesson ? '/settings/billing?lesson=' + lesson : '/settings/billing'}
+        className="inline-flex min-h-10 items-center gap-2 font-semibold text-amber-300 hover:text-amber-100"
+      >
+        Try Pro free for 2 days <ArrowRight size={15} aria-hidden />
+      </Link>
+      <p className="text-xs text-neutral-400">Card required. Renews automatically unless canceled.</p>
+    </div>
+  );
 }
 
 function ConfirmTerminalAction({ action, sessions, target, onConfirm, onCancel }) {
@@ -43,11 +74,7 @@ function ConfirmTerminalAction({ action, sessions, target, onConfirm, onCancel }
             {!replacing && `${labelFor(choices[0], sessions)} will be ${restarting ? 'recreated' : 'stopped'}. `}
             All files and running processes in that session will be lost.
           </Dialog.Description>
-          {replacing && choices.length === 1 && (
-            <ProBenefitLink className="mt-2">
-              Keep up to 3 terminals open with Pro
-            </ProBenefitLink>
-          )}
+          {replacing && choices.length === 1 && <SessionLimitOffer />}
           {choices.length > 1 && (
             <fieldset className="mt-4 grid gap-2">
               <legend className="sr-only">Select a terminal to stop</legend>

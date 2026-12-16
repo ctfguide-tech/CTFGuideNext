@@ -1,0 +1,54 @@
+.offer {
+  container-type: inline-size;
+  display: flex;
+  flex-wrap: wrap;
+  color: #f6f7f9;
+  background: #1c1d20;
+  border: 1px solid #3d3e42;
+  border-radius: 16px;
+  overflow: hidden;
+  font-size: 14px;
+  line-height: 1.5;
+  text-align: left;
+}
+
+.features, .purchase { min-width: 0; padding: clamp(20px, 3.6cqi, 30px); }
+.features { flex: 1.2 1 326px; }
+.name { display: flex; align-items: center; gap: 10px; font-weight: 650; font-size: 21px; letter-spacing: -.035em; }
+.name svg { color: #ffcf63; }
+.features ul { display: grid; gap: 21px; margin: 26px 0 0; }
+.features li { display: flex; align-items: flex-start; gap: 13px; }
+.features li > svg { margin-top: 2px; flex: none; color: #a4c7ff; }
+.features strong { font-weight: 560; font-size: 15px; letter-spacing: -.015em; }
+.features p { margin-top: 3px; color: #abb0bb; font-size: 13px; line-height: 1.55; }
+
+.purchase { flex: 1 1 296px; display: flex; flex-direction: column; background: #222327; border-left: 1px solid #36383d; }
+.toggle { display: grid; grid-template-columns: 1fr 1fr; padding: 4px; border-radius: 10px; background: #141518; gap: 3px; }
+.toggle button { min-height: 34px; color: #bdc2cd; font-size: 13px; border-radius: 7px; font-weight: 540; }
+.toggle button:hover { color: white; }
+.toggle button[aria-pressed="true"] { background: #35373d; color: #fff; box-shadow: 0 1px 3px #0003; }
+.price { margin-top: 21px; font-size: 30px; line-height: 1.2; font-weight: 680; letter-spacing: -.045em; }
+.price span { font-size: 15px; font-weight: 480; letter-spacing: normal; }
+.renewal { color: #e3e5ea; margin-top: 4px; }
+.terms { font-size: 13px; color: #b9bdc7; margin: 10px 0 21px; line-height: 1.55; }
+.action, .secure { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.action {
+  min-height: 44px;
+  margin-top: auto;
+  padding: 9px 12px;
+  border-radius: 9px;
+  color: #271b08;
+  font-weight: 650;
+  background: #ffcf67;
+}
+.action:hover { background: #ffdc8d; }
+.action:disabled { opacity: .65; cursor: default; }
+.secure { margin-top: 12px; color: #acb2be; font-size: 12px; gap: 5px; }
+.error { margin-top: 12px; color: #ffb2b2; font-size: 13px; }
+.error button { text-decoration: underline; }
+@container (max-width: 621px) {
+  .purchase { border-left: 0; border-top: 1px solid #36383d; }
+  .features ul { gap: 14px; margin-top: 18px; }
+  .features p { display: none; }
+  .features strong { font-size: 14px; }
+}

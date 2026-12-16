@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { Access } from './Shared';
 import { allLessons, lessonUrl } from './learning';
+import learn from './Learn.module.css';
 import s from './LabLibrary.module.css';
 
 const tools = {
@@ -59,20 +60,31 @@ function LiveCase({ lab, completed }) {
     </Link>
   );
 }
-export default function LabLibrary({ catalog }) {
+export default function LabLibrary({ catalog, showTrial }) {
   const labs = catalog.paths.flatMap(allLessons).filter((l) => l.desktopOnly);
   const live = labs.find((lab) => lab.id === 'live-containment');
   return (
     <section aria-labelledby="desktop-labs">
       <header className={s.libraryHead}>
         <div>
-          <h2 id="desktop-labs">Desktop labs</h2>
-          <Access premium locked={!catalog.isPremium} />
+          <div className={s.title}>
+            <h2 id="desktop-labs">Desktop labs</h2>
+            <Access premium locked={!catalog.isPremium} />
+          </div>
+          <p>
+            {showTrial
+              ? 'Access exclusive labs and keep up to three terminal sessions running at once.'
+              : 'Examine evidence in a streamed desktop, then verify your findings to earn a certificate for each case.'}
+          </p>
         </div>
-        <p>
-          Examine evidence in a streamed desktop, then verify your findings to
-          earn a certificate for each case.
-        </p>
+        {showTrial && (
+          <div className={s.offer}>
+            <Link className={learn.primary} href="/settings/billing">
+              Try Pro free for 2 days <ArrowRight size={16} aria-hidden />
+            </Link>
+            <small>Card required · Auto-renews</small>
+          </div>
+        )}
       </header>
       {live && (
         <LiveCase lab={live} completed={catalog.completed.includes(live.id)} />

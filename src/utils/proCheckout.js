@@ -1,5 +1,7 @@
 import { fetchJson } from '@/utils/request';
 
+export const BILLING_PORTAL = 'https://billing.stripe.com/p/login/28o4i86t419hh1K3cc';
+
 const LESSON_KEY = 'ctfguide.checkout.lesson';
 
 export function lessonSlug(value) {
@@ -28,7 +30,7 @@ export function saveCheckoutLesson(slug) {
   }
 }
 
-export async function openProCheckout(subType, lesson) {
+export async function openProCheckout(subType, lesson, trial = false) {
   if (!['PRO_MONTHLY', 'PRO_YEARLY'].includes(subType))
     throw new Error('Invalid Pro plan');
   const { ok, data } = await fetchJson(
@@ -39,13 +41,20 @@ export async function openProCheckout(subType, lesson) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         subType,
+        trial,
         quantity: 1,
         operation: 'subscription',
         data: {},
       }),
     },
   );
-  if (!ok || typeof data?.url !== 'string')
+  if (['TRIAL_UNAVAILABLE', 'ALREADY_PREMIUM', 'BILLING_PENDING'].includes(data?.code)) {
+    const error = new Error('Refresh your billing details');
+    error.code = data.code;
+    throw error;
+  }
+  // Older servers might ignore a trial request and return a paid session.
+  if (!ok || typeof data?.url !== 'string' || (trial && data.trialDays !== 2))
     throw new Error('Missing checkout session');
   const checkout = new URL(data.url);
   if (

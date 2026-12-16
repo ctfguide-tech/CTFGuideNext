@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/router';
 import Link from 'next/link';
+import { useProPlan } from '@/utils/useProPlan';
 import {
   ArrowRight,
   ArrowUpRight,
@@ -310,6 +311,12 @@ export default function ModulesPage() {
     : 'paths';
   const lessons = data?.paths.flatMap(allLessons);
   const showCertificates = !guest || view === 'certificates';
+  const checkTrial =
+    !guest &&
+    data?.isPremium === false &&
+    ['paths', 'modules', 'labs'].includes(view);
+  const { plan, trialEligible } = useProPlan({ enabled: checkTrial });
+  const showTrial = checkTrial && plan === 'USER' && trialEligible === true;
   return (
     <Shell
       title={
@@ -361,7 +368,7 @@ export default function ModulesPage() {
         {view === 'certificates' ? (
           <EarnedCertificates certificates={data?.certificates} guest={guest} />
         ) : view === 'labs' ? (
-          <LabLibrary catalog={data} />
+          <LabLibrary catalog={data} showTrial={showTrial} />
         ) : view === 'community' ? (
           <Community guest={guest} />
         ) : view === 'modules' ? (
@@ -373,16 +380,26 @@ export default function ModulesPage() {
           !data.isPremium &&
           (view === 'paths' || view === 'modules') && (
             <div className={s.upgrade}>
-              <LockKeyhole size={19} className={s.gold} />
+              {showTrial ? (
+                <Crown size={19} className={s.gold} aria-hidden />
+              ) : (
+                <LockKeyhole size={19} className={s.gold} aria-hidden />
+              )}
               <span>
-                Start every path for free. Unlock all {lessons.length} lessons
-                with CTFGuide Premium.
+                {showTrial
+                  ? 'Get exclusive desktop labs and run up to three terminals at once. Card required.'
+                  : `Start every path for free. Unlock all ${lessons.length} lessons with CTFGuide Premium.`}
               </span>
               <Link
                 className={s.textLink}
                 href={guest ? '/register' : '/settings/billing'}
               >
-                {guest ? 'Get started' : 'View plan'} <ArrowRight size={16} />
+                {guest
+                  ? 'Get started'
+                  : showTrial
+                    ? 'Try Pro free for 2 days'
+                    : 'View plan'}{' '}
+                <ArrowRight size={16} />
               </Link>
             </div>
           )}

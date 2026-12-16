@@ -1,76 +1,138 @@
 import { useEffect, useState } from 'react';
 import { Dialog } from '@headlessui/react';
-import { ArrowUpRight, CircleCheck } from 'lucide-react';
-import Confetti from 'react-confetti';
-import Image from 'next/image';
+import { ArrowUpRight, CircleCheck, Crown, Layers } from 'lucide-react';
 import { useRouter } from 'next/router';
 import Link from 'next/link';
-import { lessonSlug, savedCheckoutLesson, saveCheckoutLesson } from '@/utils/proCheckout';
+import { BILLING_PORTAL, lessonSlug, savedCheckoutLesson, saveCheckoutLesson } from '@/utils/proCheckout';
 import { useProPlan } from '@/utils/useProPlan';
-import { SettingsLayout } from '@/components/settingComponents/SettingsLayout';
-import FreeBox from '@/components/settingComponents/FreeBox';
-import UpgradeBox from '@/components/settingComponents/UpgradeBox';
+import { fetchJson } from '@/utils/request';
+import { SettingsLayout, SettingsLoading } from '@/components/settingComponents/SettingsLayout';
+import UpgradeBox, { prices } from '@/components/settingComponents/UpgradeBox';
 import styles from '@/components/settingComponents/Settings.module.css';
 
-const BILLING_PORTAL = 'https://billing.stripe.com/p/login/28o4i86t419hh1K3cc';
+const billing = `${process.env.NEXT_PUBLIC_API_URL}/payments/stripe`;
+
+function localDate(value) {
+  return new Intl.DateTimeFormat(undefined, {
+    month: 'short', day: 'numeric', year: 'numeric',
+    hour: 'numeric', minute: '2-digit', timeZoneName: 'short',
+  }).format(new Date(value));
+}
+
+function Subscription({ verified, premium }) {
+  const [subscription, setSubscription] = useState(null);
+  const [unavailable, setUnavailable] = useState(false);
+  const [cancel, setCancel] = useState('');
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!verified || !premium) return;
+    const controller = new AbortController();
+    fetchJson(`${billing}/subscription`, {
+      includeAuth: true, cache: 'no-store', signal: controller.signal,
+    }).then(({ ok, data }) => {
+      if (controller.signal.aborted) return;
+      if (ok) setSubscription(data?.subscription);
+      else setUnavailable(true);
+    }).catch(() => { if (!controller.signal.aborted) setUnavailable(true); });
+    return () => controller.abort();
+  }, [verified, premium]);
+
+  async function cancelTrial() {
+    setCancel('saving');
+    setError('');
+    try {
+      const { ok, data } = await fetchJson(`${billing}/cancel-trial`, {
+        includeAuth: true, method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ confirm: true }),
+      });
+      if (!ok || !data?.subscription?.cancelAtPeriodEnd) throw new Error();
+      setSubscription(data.subscription);
+    } catch {
+      setError('We couldn’t confirm cancellation. Check your subscription in Stripe or try again.');
+    } finally {
+      setCancel('');
+    }
+  }
+
+  const trial = subscription?.status === 'trialing';
+  const end = subscription?.endsAt && localDate(subscription.endsAt);
+  const canceled = subscription?.cancelAtPeriodEnd;
+  return (
+    <section className={`${styles.panel} p-5 sm:p-7`}>
+      <h3 className="flex items-center gap-2 text-lg font-semibold">
+        <Crown size={20} className="text-amber-300" aria-hidden />
+        {premium ? trial ? 'Pro trial' : 'CTFGuide Pro' : 'Stripe billing portal'}
+      </h3>
+      <div aria-live="polite" className="mt-2 text-neutral-300">
+        {subscription ? (
+          canceled ? (
+            <p>{trial ? 'Your trial' : 'Pro access'} ends on {end}. {trial && 'You won’t be charged.'}</p>
+          ) : trial ? (
+            <p>Your trial ends on <strong className="text-white">{end}</strong>. Pro then renews at {prices[subscription.plan]}. Cancel before then to avoid a charge.</p>
+          ) : <p>{prices[subscription.plan]} · Renews on {end}</p>
+        ) : unavailable || !verified ? (
+          <p>Open Stripe to check your renewal date or cancel your plan.</p>
+        ) : <p>Your account includes all Premium lessons and up to 3 simultaneous terminal sessions.</p>}
+      </div>
+      <div className="mt-5 flex flex-wrap items-center gap-4">
+        <a href={BILLING_PORTAL} className={styles.secondary}>
+          Manage subscription <ArrowUpRight size={16} aria-hidden />
+        </a>
+        {trial && !canceled && !cancel && (
+          <button type="button" className="py-2 text-rose-300 hover:underline" onClick={() => setCancel('confirm')}>
+            Cancel trial
+          </button>
+        )}
+      </div>
+      {cancel && (
+        <div className="mt-5 border-t border-white/10 pt-5">
+          <p>Cancel your trial? You’ll keep Pro until {end}, then return to Standard for free.</p>
+          <div className="mt-4 flex flex-wrap gap-3">
+            <button type="button" className={styles.secondary} disabled={cancel === 'saving'} onClick={() => setCancel('')}>Keep trial</button>
+            <button type="button" className="rounded-lg bg-rose-200 px-4 py-2 font-semibold text-rose-950" disabled={cancel === 'saving'} onClick={cancelTrial}>
+              {cancel === 'saving' ? 'Canceling…' : 'Confirm cancellation'}
+            </button>
+          </div>
+        </div>
+      )}
+      {error && <p role="alert" className="mt-4 text-red-300">{error}</p>}
+    </section>
+  );
+}
 
 function SubscribeDialog({ premium, lesson }) {
   const router = useRouter();
-  const [viewport, setViewport] = useState(null);
-  const open = router.query.payment === 'true';
-
-  useEffect(() => {
-    if (open && premium && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      setViewport({ width: window.innerWidth, height: window.innerHeight });
-    }
-  }, [open, premium]);
-
   function close() {
     const query = { ...router.query };
     delete query.payment;
+    delete query.session_id;
     if (lesson) query.lesson = lesson;
     saveCheckoutLesson('');
     router.replace({ pathname: router.pathname, query }, undefined, { shallow: true, scroll: false });
   }
-
   return (
-    <Dialog open={open} onClose={close} className={`${styles.dialog} fixed inset-0 z-50`}>
-      <div className="fixed inset-0 bg-black/70 backdrop-blur-sm" aria-hidden="true" />
-      {premium && viewport && (
-        <div className="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
-          <Confetti {...viewport} recycle={false} numberOfPieces={175} />
-        </div>
-      )}
+    <Dialog open onClose={close} className={`${styles.dialog} fixed inset-0 z-50`}>
+      <div className="fixed inset-0 bg-black/70 backdrop-blur-sm" aria-hidden />
       <div className="fixed inset-0 overflow-y-auto">
         <div className="flex min-h-full items-center justify-center p-4">
-          <Dialog.Panel className={`${styles.panel} w-full max-w-sm p-6 text-center text-white sm:p-8`}>
-            <Image
-              src="/FancyKana.png"
-              alt=""
-              width={112}
-              height={112}
-              className="mx-auto mb-5 h-28 w-28 object-contain"
-            />
-            <Dialog.Title className="text-2xl font-[600] leading-tight tracking-tight">
-              {premium ? <>Welcome to <span className="text-amber-300">CTFGuide Pro!</span></> : 'Confirming your upgrade'}
+          <Dialog.Panel className={`${styles.panel} w-full max-w-sm p-6 text-center sm:p-8`}>
+            {premium && <CircleCheck size={38} className="mx-auto mb-4 text-emerald-300" aria-hidden />}
+            <Dialog.Title className="text-2xl font-semibold tracking-tight">
+              {premium ? 'Welcome to CTFGuide Pro' : 'Confirming your upgrade'}
             </Dialog.Title>
             <Dialog.Description className="mt-2 text-sm text-neutral-300">
               {premium
-                ? 'CTFGuide Premium is active. You can now open every module and AI lesson.'
-                : 'We’re checking your subscription. If your lesson is still locked, refresh billing in a moment.'}
+                ? 'You can now use exclusive desktop labs and run up to 3 terminal sessions at once. Review your renewal details in Billing.'
+                : 'We’re checking your subscription. If your lesson is still locked, refresh Billing in a moment.'}
             </Dialog.Description>
-            {lesson && (
-              <Link
-                href={`/learn/lessons/${lesson}`}
-                onClick={() => saveCheckoutLesson('')}
-                className={`${styles.primary} mt-6 w-full`}
-              >
+            {lesson && premium && (
+              <Link href={`/learn/lessons/${lesson}`} onClick={() => saveCheckoutLesson('')} className={`${styles.primary} mt-6 w-full`}>
                 Return to lesson
               </Link>
             )}
-            <button type="button" onClick={close} className={`${lesson ? styles.secondary : styles.primary} ${lesson ? 'mt-2' : 'mt-6'} w-full`}>
-              Close
-            </button>
+            <button type="button" onClick={close} className={`${lesson && premium ? styles.secondary + ' mt-2' : styles.primary + ' mt-6'} w-full`}>Close</button>
           </Dialog.Panel>
         </div>
       </div>
@@ -81,7 +143,8 @@ function SubscribeDialog({ premium, lesson }) {
 export default function Billing() {
   const router = useRouter();
   const confirming = router.query.payment === 'true';
-  const { role, premium, plan } = useProPlan({ confirming });
+  const access = useProPlan({ confirming, sessionId: router.query.session_id });
+  const { premium, plan, username } = access;
   const [savedLesson, setSavedLesson] = useState('');
 
   useEffect(() => {
@@ -94,33 +157,25 @@ export default function Billing() {
     <SettingsLayout section="billing">
       <div className="mb-6">
         <h2 className={styles.heading}>Billing</h2>
-        <p className={styles.subtitle}>CTFGuide Premium is included with Pro. Unlock all modules and AI lessons across every learning path.</p>
+        <p className={`${styles.subtitle} hidden sm:block`}>Manage your plan and payment details.</p>
         {lesson && (
           <Link href={`/learn/lessons/${lesson}`} className="mt-3 inline-flex items-center gap-1 text-sm text-blue-300 hover:underline">
-            Return to lesson <ArrowUpRight size={15} aria-hidden="true" />
+            Return to lesson <ArrowUpRight size={15} aria-hidden />
           </Link>
         )}
       </div>
-      {(premium || (role && role !== 'USER')) && (
-        <div className={`${styles.panel} mb-5 flex flex-wrap items-center justify-between gap-4 p-5`}>
-          <p className="flex items-center gap-2 text-sm font-medium">
-            {premium ? (
-              <>
-                <CircleCheck size={18} className="text-emerald-300" aria-hidden="true" />
-                CTFGuide Premium is active
-              </>
-            ) : 'Stripe billing portal'}
-          </p>
-          <a href={BILLING_PORTAL} className={styles.secondary}>
-            Manage subscription <ArrowUpRight size={16} aria-hidden="true" />
-          </a>
+      {!plan ? <SettingsLoading label="plan" /> : plan !== 'USER' ? (
+        <Subscription key={username} {...access} />
+      ) : confirming ? <p role="status">Checking your subscription…</p> : (
+        <div className="flex flex-col gap-5">
+          <div className={`${styles.panel} order-last sm:order-first flex flex-wrap items-center justify-between gap-2 px-5 py-4`}>
+            <div className="flex items-center gap-2.5 font-medium"><Layers className="text-blue-300" size={18} aria-hidden /> Standard <span className="text-neutral-400">· Free</span></div>
+            <span className="text-sm text-neutral-400">Current plan · 1 terminal at a time</span>
+          </div>
+          <UpgradeBox key={username} {...access} lesson={lesson} />
         </div>
       )}
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),1fr))] gap-5">
-        <FreeBox role={plan} />
-        <UpgradeBox role={confirming && !premium ? '' : plan} lesson={lesson} />
-      </div>
-      <SubscribeDialog premium={premium} lesson={lesson} />
+      {confirming && <SubscribeDialog premium={premium} lesson={lesson} />}
     </SettingsLayout>
   );
 }
