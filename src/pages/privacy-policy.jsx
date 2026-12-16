@@ -7,7 +7,6 @@ export default function PrivacyPolicy() {
     <>
       <Head>
         <title>Privacy Policy</title>
-        <link href="https://fonts.googleapis.com/css2?family=Poppins&display=swap" rel="stylesheet" />
       </Head>
       <Header />
       <div className="mx-auto max-w-6xl px-4 py-8 text-white">

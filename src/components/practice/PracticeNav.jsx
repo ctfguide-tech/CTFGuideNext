@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { Logo } from '@/components/Logo';
 import { ArrowPathRoundedSquareIcon } from '@heroicons/react/20/solid';
 
@@ -12,20 +13,20 @@ export function PracticeNav() {
 
         <ul className="list-none">
           <li className="py-1 px-2 hover:bg-neutral-800/60 rounded-sm border border-white/10 hover:border-white/30">
-            <a
+            <Link
               href="/practice/hub"
               className="py-2 px-2 text-lg font-medium text-white"
             >
-              <i class="fas fa-laptop-code mr-2"></i>Hub
-            </a>
+              <i className="fas fa-laptop-code mr-2" aria-hidden="true"></i>Hub
+            </Link>
           </li>
           <li className="mb-1 py-1 px-2 border-top-none hover:bg-neutral-800/60 border border-white/10 hover:border-white/30">
-            <a
-              href="../practice"
+            <Link
+              href="/practice"
               className="px-2 py-2 text-lg font-medium text-white"
             >
-              <i class="fas fa-list mr-2"></i>All Challenges
-            </a>
+              <i className="fas fa-list mr-2" aria-hidden="true"></i>All Challenges
+            </Link>
           </li>
           <li className="hidden mb-1 py-3 px-2 border border-white/10 hover:border-white/50 bg-neutral-800/50 rounded-md mt-8 mx-auto my-auto text-center ">
             <a
@@ -37,12 +38,12 @@ export function PracticeNav() {
             </a>
           </li>
           <li className="mb-4 py-1 hidden">
-            <a
-              href="../practice/problems"
+            <Link
+              href="/practice/problems"
               className="px-2 py-1 text-lg font-medium text-white hover:text-gray-400"
             >
-              <i class="fas fa-folder-open mr-2"></i>Problem Sets
-            </a>
+              <i className="fas fa-folder-open mr-2" aria-hidden="true"></i>Problem Sets
+            </Link>
           </li>
         </ul>
       </div>

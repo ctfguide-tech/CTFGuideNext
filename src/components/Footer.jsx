@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { Container } from '@/components/Container';
 import { NavLink } from '@/components/NavLink';
 const baseUrl = process.env.NEXT_PUBLIC_FRONTEND_URL;
+const logoSrc = baseUrl ? `${baseUrl}/darkLogo.png` : '/darkLogo.png';
 
 export function Footer({isHome}) {
   isHome = false;
@@ -11,7 +12,7 @@ export function Footer({isHome}) {
       <Container>
         <div className="py-20">
           <img 
-            src={`${baseUrl}/darkLogo.png`} 
+            src={logoSrc} 
             className="mx-auto w-16 h-16 text-center mb-8" 
             alt="CTFGuide Logo" 
           />
@@ -124,7 +125,7 @@ export function Footer({isHome}) {
     <footer style={{ backgroundColor: '#161716' }}>
     <Container>
       <div className="py-16">
-        <img src= {`${baseUrl}/darkLogo.png`} className="mx-auto w-14 text-center" />
+        <img src={logoSrc} alt="CTFGuide Logo" className="mx-auto w-14 text-center" />
         <nav className="mt-4 text-sm" aria-label="quick links">
           <div className="-my-1 flex place-content-center gap-x-6">
             <NavLink href="../terms-of-service">Terms of Service</NavLink>

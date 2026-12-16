@@ -2,7 +2,7 @@ export function Logo(props) {
   return (
     <div className="mx-auto my-auto flex">
       <span className="spooky-logo relative mx-auto flex">
-        <img className="mx-auto w-12 text-center spin-on-hover" src="../../../../darkLogo.png" />
+        <img className="mx-auto w-12 text-center spin-on-hover" src="../../../../darkLogo.png" alt="" />
         {/* Witch hat, shown only while the Halloween theme is on (html.spooky) */}
         <svg className="spooky-hat" viewBox="0 0 48 40" aria-hidden="true">
           <path d="M8 34c6-2 12-3 16-3s10 1 16 3c-5 3-11 4-16 4S13 37 8 34z" fill="#3b0764" stroke="#a855f7" strokeOpacity="0.5" />

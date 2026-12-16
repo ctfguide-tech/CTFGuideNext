@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import Tooltip, { tooltipClasses } from '@mui/material/Tooltip';
 import { styled } from '@mui/material/styles';
+import { formatUtcNumericDate } from '@/utils/formatters';
 
 const CustomTooltip = styled(({ className, ...props }) => (
   <Tooltip {...props} classes={{ popper: className }} />
@@ -65,12 +66,7 @@ export default function CusTooltip({
             </div>
           </div>
           <div className="absolute bottom-2 w-full rounded-b-lg bg-blue-600 py-1 text-xs">
-            Earned on{' '}
-            {new Date(date).toLocaleDateString('en-US', {
-              month: '2-digit',
-              day: '2-digit',
-              year: 'numeric',
-            })}
+            Earned on {formatUtcNumericDate(date, 'N/A')}
           </div>
         </div>
       }

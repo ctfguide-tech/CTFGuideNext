@@ -1,11 +1,10 @@
 import Head from 'next/head';
 import { StandardNav } from '@/components/StandardNav';
-import { Footer } from '@/components/Footer';
 import { useEffect, useState } from 'react';
 import StudentNav from '@/components/groups/studentNav';
 import Link from 'next/link';
-import { useRouter } from 'next/router';
 import request from '@/utils/request';
+import { formatUtcDate } from '@/utils/formatters';
 import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 
@@ -13,27 +12,26 @@ const baseUrl = process.env.NEXT_PUBLIC_API_URL;
 
 export default function StudentView({ group }) {
   const [classroom, setClassroom] = useState({});
-  const router = useRouter();
 
   useEffect(() => {
+    if (!group) return undefined;
+    let cancelled = false;
+    const controller = new AbortController();
+
     const getClassroom = async () => {
       const url = `${baseUrl}/classroom/classroom-by-classcode/${group}`;
-      const data = await request(url, 'GET');
-      if (data && data.success) {
+      const data = await request(url, 'GET', null, { signal: controller.signal });
+      if (!cancelled && data && data.success) {
         setClassroom(data.body);
       }
     };
     getClassroom();
-  }, [group]);
 
-  const parseDate = (dateString) => {
-    const date = new Date(dateString);
-    return date.toLocaleDateString('en-US', {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-    });
-  };
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [group]);
 
   return (
     <>
@@ -97,29 +95,29 @@ export default function StudentView({ group }) {
 
                 <div className="space-y-3">
                   {classroom.assignments && classroom.assignments.length > 0 ? (
-                    classroom.assignments.slice(0, 3).map((assignment, idx) => (
-                      <div
-                        key={idx}
-                        onClick={() => router.push(`/assignments/student/${assignment.id}`)}
-                        className="group cursor-pointer bg-neutral-900/50 hover:bg-neutral-900 border border-neutral-800/50 rounded-lg p-4 transition-all duration-200"
+                    classroom.assignments.slice(0, 3).map((assignment) => (
+                      <Link
+                        key={assignment.id}
+                        href={`/assignments/student/${assignment.id}`}
+                        className="block group cursor-pointer bg-neutral-900/50 hover:bg-neutral-900 border border-neutral-800/50 rounded-lg p-4 transition-colors duration-200"
                       >
                         <div className="flex items-start justify-between">
                           <div>
                             <h3 className="text-white font-medium group-hover:text-blue-400 transition-colors">
-                              {assignment.name} 
-                              {!assignment.isOpen && 
+                              {assignment.name}
+                              {!assignment.isOpen && (
                                 <span className="ml-2 text-red-400 text-sm">(closed)</span>
-                              }
+                              )}
                             </h3>
                             <p className="text-sm text-neutral-400 mt-1">
-                              Due: {parseDate(assignment.dueDate)}
+                              Due: {formatUtcDate(assignment.dueDate)}
                             </p>
                           </div>
                           <span className="text-neutral-500 group-hover:text-neutral-400 transition-colors">
-                            <i className="fas fa-chevron-right"></i>
+                            <i className="fas fa-chevron-right" aria-hidden="true" />
                           </span>
                         </div>
-                      </div>
+                      </Link>
                     ))
                   ) : (
                     <div className="bg-neutral-900/50 border border-neutral-800/50 rounded-lg p-4">

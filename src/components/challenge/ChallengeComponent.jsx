@@ -1,5 +1,4 @@
 import Link from 'next/link';
-import { CheckCircleIcon } from '@heroicons/react/20/solid';
 
 const Challenge = ({ data, inCarousel }) => {
   const { difficulty } = data;
@@ -8,7 +7,7 @@ const Challenge = ({ data, inCarousel }) => {
     easy: 'border-green-500 ',
     medium: 'border-yellow-500 ',
     hard: 'border-red-500 ',
-    insane: 'border-red-500 '
+    insane: 'border-red-500 ',
   };
 
   let classStyle = 'card rounded-lg px-6 py-4 w-full border-l-4 bg-[#222222] ';
@@ -25,13 +24,13 @@ const Challenge = ({ data, inCarousel }) => {
     easy: 'bg-[#28a745] text-[#212529] ',
     medium: 'bg-[#f0ad4e] text-[#212529] ',
     hard: 'bg-[#dc3545] ',
-    insane: 'bg-[#dc3545] '
+    insane: 'bg-[#dc3545] ',
   };
 
   return (
     <Link
       href={{
-        pathname: `/challenges/${data.id}`
+        pathname: `/challenges/${data.id}`,
       }}
       className={
         classStyle +
@@ -59,27 +58,19 @@ const Challenge = ({ data, inCarousel }) => {
         <p className="  text-[12px] truncate rounded-md  tracking-wide text-white">
           By: {data.creator}
           {data.creator == 'almondmilk' ? (
-      <i class="fas fa-check-circle text-blue-500 text-sm ml-2"></i>
-          ) : (
-            <div></div>
-          )}
+            <i className="fas fa-check-circle text-blue-500 text-sm ml-2" aria-hidden="true" />
+          ) : null}
         </p>
 
         <div className="left-0 bottom-1  flex w-full flex-wrap">
-          {data.category.map((category, index) => (
-            <div className="flex">
-              <p
-                id={index}
-                className="mr-3 mt-1 rounded-md  text-[12px] text-white truncate text-ellipsis overflow-hidden"
-              >
-                <i class="fas fa-puzzle-piece mr-1"></i>{" "}
-                {category === "reverse engineering" ? "RE" : category}
+          {data.category.map((category) => (
+            <div key={category} className="flex">
+              <p className="mr-3 mt-1 rounded-md  text-[12px] text-white truncate text-ellipsis overflow-hidden">
+                <i className="fas fa-puzzle-piece mr-1" aria-hidden="true" />{' '}
+                {category === 'reverse engineering' ? 'RE' : category}
               </p>
-              <p
-                id={index}
-                className="my-auto mt-1 rounded-md px-2 text-[12px] text-white"
-              >
-                <i class="far fa-eye mr-1"></i> {data.views}
+              <p className="my-auto mt-1 rounded-md px-2 text-[12px] text-white">
+                <i className="far fa-eye mr-1" aria-hidden="true" /> {data.views}
               </p>
             </div>
           ))}

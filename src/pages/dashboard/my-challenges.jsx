@@ -1,49 +1,20 @@
+import { useContext } from 'react';
 import Head from 'next/head';
 
 import { Footer } from '@/components/Footer';
 import { StandardNav } from '@/components/StandardNav';
 import { DashboardHeader } from '@/components/dashboard/DashboardHeader';
-import { useEffect } from 'react';
-import { useState } from 'react';
 import { SideNavContent } from '@/components/dashboard/SideNavContents';
+import { Context } from '@/context';
 
 export default function Dashboard() {
-  const [open, setOpen] = useState(true);
-  const [badges, setbadges] = useState([]);
-  const [username, setUsername] = useState(null);
-
-  let username2 = 'laphatize';
-  useEffect(() => {
-    setUsername(localStorage.getItem('username'));
-    const fetchData = async () => {
-      const response = await fetch(
-        `${process.env.NEXT_PUBLIC_API_URL}/users/${username}/badges`
-      );
-
-      const data = await response.json();
-      setbadges(data);
-    };
-    fetchData();
-    setbadges([
-      {
-        id: 'scrambled_eggs',
-        title: 'Content',
-      },
-    ]);
-  }, []);
+  const { username } = useContext(Context);
 
   return (
     <>
       <Head>
         <title>Dashboard - CTFGuide</title>
-        <meta
-          name="description"
-          content="Cybersecurity made easy for everyone"
-        />
-        <style>
-          @import
-          url(&apos;https://fonts.googleapis.com/css2?family=Poppins&display=swap&apos;);
-        </style>
+        <meta name="description" content="Cybersecurity made easy for everyone" />
       </Head>
       <StandardNav />
       <main>
@@ -51,7 +22,7 @@ export default function Dashboard() {
 
         <div className="mx-auto flex h-screen max-w-7xl ">
           {/* Sidebar */}
-          <SideNavContent username={username}/>
+          <SideNavContent username={username} />
 
           {/* Main content area */}
           <div className="flex-1">

@@ -1,10 +1,10 @@
 import Head from 'next/head';
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { StandardNav } from '@/components/StandardNav';
 import { Footer } from '@/components/Footer';
-import { MarkdownViewer } from '@/components/MarkdownViewer';
 import Editor from '@/components/studio/forking/editor';
 import ChallengeSelectView from '@/components/studio/forking/ChallengeSelectView';
+import { ChallengeBreadcrumb } from '@/components/shared/ChallengeFormParts';
 
 const styles = {
   h1: { fontSize: '2.4rem' },
@@ -15,21 +15,22 @@ const styles = {
   h6: { fontSize: '1.2rem' },
 };
 
-export default function Createchall(props) {
+export default function ForkChallenge(props) {
+  const [challengeSelected, setChallengeSelected] = useState(false);
+  const [selectedChallenge, setSelectedChallenge] = useState(null);
+
   const pages = [
     {
       name: 'Groups',
-      href: '../create',
+      href: '/groups',
       current: false,
-      click: () => (window.location.href = '/groups'),
     },
     {
       name: 'classroom',
-      click: () => window.location.reload(false),
+      click: () => window.location.reload(),
     },
     {
       name: 'New Assignment',
-      href: '#',
       click: () => props.setDisplay(false),
       current: false,
     },
@@ -37,82 +38,30 @@ export default function Createchall(props) {
       name: 'Fork Challenge',
       href: '#',
       current: true,
-      click: () => {},
     },
   ];
-  const [activeTab, setActiveTab] = useState('created');
-  const [contentPreview, setContentPreview] = useState('');
-  const [challengeSelected, setChallengeSelected] = useState(false);
-  const [challengeid, setChallengeid] = useState('');
-  const [username, setUsername] = useState('anonymous');
-  useEffect(() => {
-    setUsername(localStorage.getItem('username'));
-  }, []);
-  function handleTabClick(tab) {
-    setActiveTab(tab);
-  }
 
-  function updateSelectionState(status, data) {
+  function updateSelectionState(_status, data) {
     setChallengeSelected(true);
-    setChallengeid(data);
+    setSelectedChallenge(data);
   }
 
   return (
     <>
       <Head>
         <title>Create - CTFGuide</title>
-        <style>
-          @import
-          url(&apos;https://fonts.googleapis.com/css2?family=Poppins&display=swap&apos;);
-        </style>
       </Head>
       <StandardNav />
 
       <main style={styles}>
-        <nav
-          className="mx-auto mt-10 flex max-w-7xl text-center"
-          aria-label="Breadcrumb"
-        >
-          <ol role="list" className="flex items-center space-x-4">
-            <li>
-              <div>
-                <a href="#" className=" text-white hover:text-gray-200">
-                  <i className="fas fa-home"></i>
+        <ChallengeBreadcrumb homeHref="/groups" pages={pages} />
 
-                  <span className="sr-only">Home</span>
-                </a>
-              </div>
-            </li>
-            {pages.map((page, idx) => (
-              <li key={idx}>
-                <div className="flex items-center">
-                  <svg
-                    className="h-5 w-5 flex-shrink-0 text-gray-200"
-                    fill="currentColor"
-                    viewBox="0 0 20 20"
-                    aria-hidden="true"
-                  >
-                    <path d="M5.555 17.776l8-16 .894.448-8 16-.894-.448z" />
-                  </svg>
-                  <span
-                    onClick={page.click}
-                    style={{ cursor: 'pointer' }}
-                    className="ml-4 text-sm font-medium text-gray-100 hover:text-gray-200"
-                  >
-                    {page.name}
-                  </span>
-                </div>
-              </li>
-            ))}
-          </ol>
-        </nav>
-
-        <div className="mx-auto mt-10  max-w-7xl ">
-          {challengeSelected ? (
+        <div className="mx-auto mt-10 max-w-7xl">
+          {challengeSelected && selectedChallenge ? (
             <Editor
-              id={challengeid.id}
-              title={challengeid.title}
-              creator={challengeid.creator}
+              id={selectedChallenge.id}
+              title={selectedChallenge.title}
+              creator={selectedChallenge.creator}
               assignmentInfo={props}
             />
           ) : (

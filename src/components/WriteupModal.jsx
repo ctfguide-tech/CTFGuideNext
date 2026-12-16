@@ -1,96 +1,111 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Dialog } from '@headlessui/react';
 import request from '@/utils/request';
-import MarkdownViewer from '@/components/MarkdownViewer';
+import { extractSafeYoutubeId } from '@/utils/formatters';
+import { MarkdownViewer } from '@/components/MarkdownViewer';
+import {
+  WriteupAuthorByline,
+  WriteupVideoEmbed,
+} from '@/components/extracted/shard-07/WriteupModalParts';
+import {
+  buildAuthorAvatar,
+  submitWriteupVote,
+} from '@/components/extracted/shard-07/writeupModalHelpers';
 
 const WriteupModal = ({ isOpen, onClose, writeup }) => {
   const [upvotes, setUpvotes] = useState(writeup?.upvotes || 0);
   const [downvotes, setDownvotes] = useState(writeup?.downvotes || 0);
   const [authorPfp, setAuthorPfp] = useState('');
 
-
+  const authorUsername = writeup?.user?.username || '';
 
   useEffect(() => {
-    async function fetchAuthorPfp(username) {
+    if (!authorUsername) return undefined;
+    let cancelled = false;
+
+    async function fetchAuthorPfp() {
       try {
-        const endPoint = `${process.env.NEXT_PUBLIC_API_URL}/users/${username}/pfp`;
-        const result = await request(endPoint, "GET", null);
-        setAuthorPfp(result || `https://robohash.org/${username}.png?set=set1&size=150x150`);
-      } catch (err) {
-        console.log('failed to get profile picture');
+        const endPoint = `${process.env.NEXT_PUBLIC_API_URL}/users/${authorUsername}/pfp`;
+        const result = await request(endPoint, 'GET', null);
+        if (cancelled) return;
+        setAuthorPfp(buildAuthorAvatar(result, authorUsername));
+      } catch {
+        // ignore profile avatar lookup failure
       }
     }
 
-    if (writeup && writeup.user && writeup.user.username) {
-      fetchAuthorPfp(writeup.user.username);
-    }
-  }, [writeup]);
+    fetchAuthorPfp();
+    return () => {
+      cancelled = true;
+    };
+  }, [authorUsername]);
 
-  const upvoteWriteup = async (writeupId) => {
-    try {
-      const response = await request(`${process.env.NEXT_PUBLIC_API_URL}/writeups/${writeupId}/upvote`, 'POST', { "message": "Upvoted writeup" });
-      if (response.success) {
-        setUpvotes(response.upvotes);
-        setDownvotes(response.downvotes);
-      } else {
-        console.error("Failed to upvote:", response.message);
-      }
-    } catch (error) {
-      console.error("Error upvoting writeup:", error);
-    }
-  };
-
-  const downvoteWriteup = async (writeupId) => {
-    try {
-      const response = await request(`${process.env.NEXT_PUBLIC_API_URL}/writeups/${writeupId}/downvote`, 'POST', { "message": "Downvoted writeup" });
-      if (response.success) {
-        setUpvotes(response.upvotes);
-        setDownvotes(response.downvotes);
-      } else {
-        console.error("Failed to downvote:", response.message);
-      }
-    } catch (error) {
-      console.error("Error downvoting writeup:", error);
+  const handleVote = async (action) => {
+    const counts = await submitWriteupVote(writeup.id, action);
+    if (counts) {
+      setUpvotes(counts.upvotes);
+      setDownvotes(counts.downvotes);
     }
   };
 
   if (!writeup || !writeup.challenge) {
-    return null; // or a loading spinner, or some other fallback UI
+    return null;
   }
 
+  const youtubeId = writeup.hasVideo
+    ? extractSafeYoutubeId(writeup.videoUrl || writeup.videoLink || '')
+    : '';
+  const avatarSrc = buildAuthorAvatar(authorPfp, authorUsername);
+
   return (
-    <Dialog open={isOpen} onClose={onClose} className="fixed inset-0 z-10 overflow-y-auto">
+    <Dialog
+      open={isOpen}
+      onClose={onClose}
+      className="fixed inset-0 z-10 overflow-y-auto"
+    >
       <div className="flex items-center justify-center min-h-screen px-4">
         <Dialog.Overlay className="fixed inset-0 bg-black opacity-30" />
         <div className="relative bg-neutral-800 text-white w-full rounded max-w-3xl mx-auto p-6">
-          <h1 className="text-3xl">{writeup.title} <span className="text-lg text-white">for {writeup.challenge.title}</span></h1>
-          <div className="flex items-center">
-            <img src={authorPfp} alt="Author's profile picture" className="h-8 w-8 bg-neutral-700 rounded-full mr-2" />
-            <p className="text-lg">
-              Authored by <a href={`/users/${writeup.user.username}`} className={`text-blue-500 hover:underline ${writeup.user.role === 'PRO' ? 'bg-gradient-to-r from-orange-400 to-yellow-400 bg-clip-text text-transparent' : ''}`}>
-                {writeup.user.username}
-              </a>
-            </p>
-          </div>
+          <h1 className="text-3xl">
+            {writeup.title}{' '}
+            <span className="text-lg text-white">
+              for {writeup.challenge.title}
+            </span>
+          </h1>
+          <WriteupAuthorByline
+            avatarSrc={avatarSrc}
+            username={authorUsername}
+            role={writeup.user?.role}
+          />
           <div className="mt-4">
-            { hasVideo &&
-            <div className='text-white bg-neutral-900/50 border border-neutral-800/50 rounded-lg p-4 mt-2'>
-              <iframe width="100%" height="315" src={`https://www.youtube.com/embed/${getEmbedUrl(videoLink)}`} frameBorder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen></iframe>
-            </div>
-            }
-      
-
+            <WriteupVideoEmbed youtubeId={youtubeId} title={writeup.title} />
             <MarkdownViewer content={writeup.content} />
           </div>
           <div className="mt-4 text-right">
-            <button className="px-2 rounded-full bg-green-700 hover:bg-green-600" onClick={() => upvoteWriteup(writeup.id)}>
-              <i className="fas fa-arrow-up"></i> {upvotes}
+            <button
+              type="button"
+              aria-label="Upvote writeup"
+              className="px-2 rounded-full bg-green-700 hover:bg-green-600"
+              onClick={() => handleVote('upvote')}
+            >
+              <i className="fas fa-arrow-up" aria-hidden="true" /> {upvotes}
             </button>
-            <button className="px-2 rounded-full bg-red-700 hover:bg-red-600 ml-2" onClick={() => downvoteWriteup(writeup.id)}>
-              <i className="fas fa-arrow-down"></i> {downvotes}
+            <button
+              type="button"
+              aria-label="Downvote writeup"
+              className="px-2 rounded-full bg-red-700 hover:bg-red-600 ml-2"
+              onClick={() => handleVote('downvote')}
+            >
+              <i className="fas fa-arrow-down" aria-hidden="true" /> {downvotes}
             </button>
           </div>
-          <button className="mt-6 bg-neutral-700 hover:bg-neutral-600 px-4 py-2 rounded-sm" onClick={onClose}>Close</button>
+          <button
+            type="button"
+            className="mt-6 bg-neutral-700 hover:bg-neutral-600 px-4 py-2 rounded-sm"
+            onClick={onClose}
+          >
+            Close
+          </button>
         </div>
       </div>
     </Dialog>

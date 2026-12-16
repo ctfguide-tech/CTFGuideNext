@@ -1,8 +1,22 @@
 import { Dialog, Transition } from '@headlessui/react'
-import { Fragment } from 'react'
+import { Fragment, useMemo } from 'react'
 import { BellIcon, XMarkIcon } from '@heroicons/react/24/outline'
 
 export default function NotificationsModal({ open, setOpen, notifications }) {
+  const keyedNotifications = useMemo(() => {
+    const counts = new Map();
+    return (notifications || []).map((notification) => {
+      const baseKey =
+        notification.id ?? `${notification.receivedTime || ''}-${notification.message || ''}`;
+      const count = counts.get(baseKey) || 0;
+      counts.set(baseKey, count + 1);
+      return {
+        notification,
+        key: count === 0 ? baseKey : `${baseKey}-${count}`,
+      };
+    });
+  }, [notifications]);
+
   return (
     <Transition.Root show={open} as={Fragment}>
       <Dialog as="div" className="relative z-50" onClose={setOpen}>
@@ -29,7 +43,7 @@ export default function NotificationsModal({ open, setOpen, notifications }) {
               leaveFrom="opacity-100 translate-y-0 sm:scale-100"
               leaveTo="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <Dialog.Panel className="relative transform overflow-hidden rounded-lg bg-neutral-900 px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-2xl sm:p-6">
+              <Dialog.Panel className="relative transform overflow-hidden rounded-lg bg-neutral-900 px-4 pb-4 pt-5 text-left shadow-xl transition-[opacity,transform] sm:my-8 sm:w-full sm:max-w-2xl sm:p-6">
                 <div className="absolute right-0 top-0 hidden pr-4 pt-4 sm:block">
                   <button
                     type="button"
@@ -46,10 +60,10 @@ export default function NotificationsModal({ open, setOpen, notifications }) {
                       All Notifications
                     </Dialog.Title>
                     <div className="mt-2 max-h-[60vh] overflow-y-auto">
-                      {notifications.length > 0 ? (
-                        notifications.map((notification, index) => (
+                      {keyedNotifications.length > 0 ? (
+                        keyedNotifications.map(({ notification, key }) => (
                           <div 
-                            key={index}
+                            key={key}
                             className="mb-4 rounded-lg bg-neutral-800 p-4 hover:bg-neutral-700 transition-colors"
                           >
                             <div className="flex items-start">

@@ -1,38 +1,23 @@
-import React, { Fragment } from 'react';
+import React, { Fragment, useState } from 'react';
 import { Dialog, Transition } from '@headlessui/react';
 import { XMarkIcon } from '@heroicons/react/24/outline';
-import { useEffect, useState } from 'react';
+
+const PRO_MACHINES = ['Kali Linux (CTFGuide Pro)'];
 
 const SpawnTerminal = ({ open, setOpen }) => {
-
-  let proMachines = ["Kali Linux (CTFGuide Pro)"];
-
-
-
   const [requiresUpgrade, setRequiresUpgrade] = useState(false);
-  const [activeSub, setActiveSub] = useState("Ubuntu 22.10 LTS");
+  const [activeSub, setActiveSub] = useState('Ubuntu 22.10 LTS');
 
-  function hasPermission(e) {
-
-    // Also handle input change
-
-    setActiveSub(e);
-
-    if (proMachines.includes(e)) {
-      setRequiresUpgrade(true)
-    } else {
-      setRequiresUpgrade(false);
-    }
-
+  function hasPermission(value) {
+    setActiveSub(value);
+    setRequiresUpgrade(PRO_MACHINES.includes(value));
   }
 
   function deployMachine() {
     window.location.href = '/terminal';
-   // setOpen(false);
   }
 
   return (
-
     <Transition.Root show={open} as={Fragment}>
       <Dialog className="relative z-10" onClose={setOpen}>
         <div className="fixed inset-0" />
@@ -55,7 +40,7 @@ const SpawnTerminal = ({ open, setOpen }) => {
                       <div className="px-4 sm:px-6">
                         <div className="flex items-start justify-between">
                           <Dialog.Title className="text-base font-semibold leading-6 text-xl text-white">
-                            <i className="fas fa-terminal"></i> Launch a machine BETA
+                            <i className="fas fa-terminal" aria-hidden="true" /> Launch a machine BETA
                           </Dialog.Title>
                           <div className="ml-3 flex h-7 items-center">
                             <button
@@ -71,39 +56,39 @@ const SpawnTerminal = ({ open, setOpen }) => {
                         </div>
                       </div>
                       <div className="relative mt-6 flex-1 px-4 sm:px-6 text-white">
-                        <h1>Choose an operating system</h1>
+                        <label htmlFor="os" className="block">
+                          Choose an operating system
+                        </label>
                         <div>
                           <select
                             id="os"
                             name="os"
-                            onChange={e => hasPermission(e.target.value)}
+                            onChange={(e) => hasPermission(e.target.value)}
                             value={activeSub}
                             className="mt-2 block w-full bg-neutral-800 rounded-md py-1.5 pl-3 pr-10 text-white border-neutral-800 sm:text-sm sm:leading-6"
-                            
                           >
                             <option>Ubuntu 22.10 LTS</option>
                           </select>
                         </div>
 
-
-                        { 
-
-                          requiresUpgrade && (
-                            <div className='border-l-4 border-blue-600 px-4 py-3 bg-neutral-800 mt-4'>
-                              <h1>You need CTFGuide Pro to use this operating system.</h1>
-                              <button className='text-sm bg-blue-600 hover:bg-blue-500 px-2 py-1 mt-2 rounded-lg'>
-                                Upgrade now for $5/month
-                              </button>
-                            </div>
-                              )
-                        }
+                        {requiresUpgrade && (
+                          <div className="border-l-4 border-blue-600 px-4 py-3 bg-neutral-800 mt-4">
+                            <h1>You need CTFGuide Pro to use this operating system.</h1>
+                            <button
+                              type="button"
+                              className="text-sm bg-blue-600 hover:bg-blue-500 px-2 py-1 mt-2 rounded-lg"
+                            >
+                              Upgrade now for $5/month
+                            </button>
+                          </div>
+                        )}
 
                         <h1 className="mt-6">Container Interaction (coming soon)</h1>
                         <div className="mt-2 flex w-full mx-auto text-center gap-x-4 blur-sm">
-                          <div className='border rounded-lg w-full py-4 cursor-pointer bg-neutral-600/50'>
+                          <div className="border rounded-lg w-full py-4 cursor-pointer bg-neutral-600/50">
                             <h1>WebVNC (Disabled)</h1>
                           </div>
-                          <div className='border rounded-lg w-full py-4 cursor-pointer hover:bg-neutral-600/50'>
+                          <div className="border rounded-lg w-full py-4 cursor-pointer hover:bg-neutral-600/50">
                             <h1>ShellInABox</h1>
                           </div>
                         </div>
@@ -111,7 +96,7 @@ const SpawnTerminal = ({ open, setOpen }) => {
                         <h1 className="mt-6">Import Files (coming soon)</h1>
                         <div className="mt-2 flex justify-center rounded-lg blur-sm border border-dashed border-white/25 px-6 py-10 bg-neutral-800">
                           <div className="text-center">
-                            <i className="text-4xl text-neutral-200 fas fa-file-archive"></i>
+                            <i className="text-4xl text-neutral-200 fas fa-file-archive" aria-hidden="true" />
                             <div className="mt-4 flex text-sm leading-6 text-gray-400">
                               <label
                                 htmlFor="file-upload"

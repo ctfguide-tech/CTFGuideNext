@@ -1,7 +1,7 @@
 import Head from 'next/head';
 import Link from 'next/link';
-import { useState } from 'react';
 import router from 'next/router';
+import { Context } from '@/context';
 
 import { OnboardingFlow } from '@/components/onboarding/OnboardingFlow';
 import { ToastContainer, toast } from 'react-toastify';
@@ -10,8 +10,8 @@ import AuthFooter from '@/components/auth/AuthFooter';
 import { GoogleLogin } from '@react-oauth/google';
 import { jwtDecode } from 'jwt-decode';
 
-import { Context } from '@/context';
-import { useContext } from 'react';
+import { useContext, useState } from 'react';
+import request, { setAuthSession } from '@/utils/request';
 
 export default function Login() {
   const state = useContext(Context);
@@ -20,24 +20,32 @@ export default function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [accountType, setAccountType] = useState('EMAIL'); // ['EMAIL', 'GOOGLE']
+  const [googleCredential, setGoogleCredential] = useState('');
   const [showOnboarding, setShowOnboarding] = useState(false);
 
   async function handleLoginRequest(requestOptions, isGoogle) {
     setIsLoading(true);
-    
+
     try {
       const url = process.env.NEXT_PUBLIC_API_URL + '/account/login';
       const response = await fetch(url, requestOptions);
-      if(response.status === 404) {
-        if(isGoogle) {
-          setShowOnboarding(true);
-          return;
-        }
+      if (response.status === 404 && isGoogle) {
+        setShowOnboarding(true);
+        return;
       }
-      let data = await response.json();
-      let { success, token, body } = data;
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        if (errorData.status === 500 || response.status >= 500) {
+          toast.error('There was a problem logging in, try again later');
+        } else {
+          toast.error(errorData.message || 'Login failed');
+        }
+        return;
+      }
+      const data = await response.json();
+      const { success, token, body } = data;
       if (success) {
-        document.cookie = `idToken=${token}; SameSite=None; Secure; Path=/`;
+        await setAuthSession(token);
 
         localStorage.setItem('username', body.username);
         localStorage.setItem('firstname', body.firstName);
@@ -50,17 +58,16 @@ export default function Login() {
         state.setAccountType(body.accountType);
 
         router.push('/dashboard');
+      } else if (data.status === 500) {
+        toast.error('There was a problem logging in, try again later');
       } else {
-        if(data.status === 500) {
-          toast.error("There was a problem logging in, try again later");
-        } else {
-          toast.error(data.message);
-        }
+        toast.error(data.message);
       }
-    } catch(error) {
+    } catch (error) {
       console.log(error);
+    } finally {
+      setIsLoading(false);
     }
-    setIsLoading(false);
   }
 
   const handleLogin = async (e) => {
@@ -79,9 +86,10 @@ export default function Login() {
     const decode = jwtDecode(credential);
     const { email } = decode;
     setEmail(email);
+    setGoogleCredential(credential);
     const requestOptions = { 
       method: 'POST', 
-      body: JSON.stringify({ email, password: null, accountType: 'GOOGLE'}), 
+      body: JSON.stringify({ email, password: null, accountType: 'GOOGLE', credential }), 
       headers: { 'Content-Type': 'application/json' }
     };
     setAccountType('GOOGLE');
@@ -94,16 +102,21 @@ export default function Login() {
   }
 
 
-  if(showOnboarding) return <OnBoardingTransition email={email} password={password} accountType={accountType} />
+  if (showOnboarding) {
+    return (
+      <OnBoardingTransition
+        email={email}
+        password={password}
+        accountType={accountType}
+        googleCredential={googleCredential}
+      />
+    );
+  }
 
   return (
     <>
       <Head>
         <title>Sign In - CTFGuide</title>
-        <style>
-          @import
-          url(&apos;https://fonts.googleapis.com/css2?family=Poppins&display=swap&apos;);
-        </style>
       </Head>
       <div style={{
         backgroundPosition: 'center',
@@ -112,7 +125,6 @@ export default function Login() {
         height: '100%',
       }}>
         <div
-          style={{ fontFamily: 'Poppins, sans-serif' }}
           className="flex min-h-full flex-col justify-center py-12 sm:px-6 lg:px-8 animate__animated animate__fadeIn "
         >
 
@@ -152,15 +164,15 @@ export default function Login() {
                         </Link>
                       </div>
                       <p className="text-sm text-gray-600">
-                        <a
-                          onClick={() => router.push('/register')}
+                        <Link
+                          href="/register"
                           className="font-semibold text-blue-600 hover:text-blue-700 cursor-pointer"
                         >
                           Don't have an account?
-                        </a>
+                        </Link>
                       </p>
                       <label
-                        htmlFor="email"
+                        htmlFor="login-email"
                         className="block text-sm font-medium text-gray-200 mt-4"
                       >
                         Email
@@ -168,7 +180,7 @@ export default function Login() {
                       <div className="mt-1">
                         <input
                           style={{ backgroundColor: '#161716', borderWidth: '0px' }}
-                          id="username"
+                          id="login-email"
                           name="email"
                           onChange={(e) => setEmail(e.target.value)}
                           type="text"
@@ -202,12 +214,12 @@ export default function Login() {
 
                     <div className="flex ">
                       <div className=" text-left text-sm">
-                        <a
-                          href="./forgot-password"
+                        <Link
+                          href="/forgot-password"
                           className="text-left font-medium text-blue-600 hover:text-blue-500"
                         >
                           Forgot your password?
-                        </a>
+                        </Link>
                       </div>
                     </div>
 
@@ -246,14 +258,14 @@ export default function Login() {
                         />
                       </div>
                       <div className='mt-2 bg-neutral-900 hidden'>
-                        <a
-                          href="#"
+                        <button
+                          type="button"
                           className="inline-flex items-center w-full justify-center rounded-sm py-2 px-4 text-sm font-medium text-white shadow-sm hover:bg-neutral-900/50"
                         >
                           <span className="sr-only">Sign in with Microsoft</span>
                           <img className='w-5 h-5 mr-2' src="https://upload.wikimedia.org/wikipedia/commons/thumb/2/25/Microsoft_icon.svg/512px-Microsoft_icon.svg.png" alt="Microsoft"/>
                           <p>Login with Microsoft</p>
-                        </a>
+                        </button>
                       </div>
                     </div>
                   </div>
@@ -287,9 +299,7 @@ export default function Login() {
 }
 
 function OnBoardingTransition(props) {
-  console.log('OnboardingTransition')
-  console.log(props);
-  const { email, password, accountType } = props;
+  const { email, password, accountType, googleCredential } = props;
   return (
     <>
       <Head>
@@ -301,9 +311,14 @@ function OnBoardingTransition(props) {
       </Head>
       <main>
         <div className="h-flex h-screen items-center justify-center">
-          <OnboardingFlow email={email} password={password} accountType={accountType} />
+          <OnboardingFlow
+            email={email}
+            password={password}
+            accountType={accountType}
+            googleCredential={googleCredential}
+          />
         </div>
       </main>
     </>
-  )
+  );
 }

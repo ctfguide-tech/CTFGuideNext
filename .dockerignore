@@ -1,0 +1,9 @@
+node_modules
+.next
+out
+.git
+.env
+.env*.local
+npm-debug.log*
+yarn-error.log*
+.DS_Store

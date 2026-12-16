@@ -23,8 +23,8 @@ export function ProjectAsk() {
                   </h1>
                   <div className="mt-4 flex w-full items-center justify-center">
                     <label
-                      for="dropzone-file"
-                      className="h-30border-2 dark:hover:bg-bray-800 flex w-full cursor-pointer flex-col items-center justify-center rounded-lg border  border-dashed  border-gray-300 border-gray-800  dark:border-gray-600 "
+                      htmlFor="dropzone-file"
+                      className="h-30 border-2 dark:hover:bg-bray-800 flex w-full cursor-pointer flex-col items-center justify-center rounded-lg border-dashed border-gray-800 dark:border-gray-600"
                     >
                       <div className="flex flex-col items-center justify-center pt-5 pb-6">
                         <svg

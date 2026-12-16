@@ -30,43 +30,43 @@ export function LearningPanel() {
               {' '}
               Get AI driven feedback during your sessions
             </h1>
-            <p1 className=" text-xl text-white">
+            <p className="text-xl text-white">
               We help identify strengths and weaknesses and determine what can
               be improved on.
-            </p1>
+            </p>
             <dl className="mt-10 max-w-xl space-y-8 text-base leading-7 text-white lg:max-w-none">
               <div className="relative pl-9">
-                <h1 className="text-md inline font-semibold text-teal-300">
+                <dt className="text-md inline font-semibold text-teal-300">
                   <ClockIcon
                     className="absolute top-1 left-1 h-5 w-5 text-teal-300"
                     aria-hidden="true"
                   />
                   Time
-                </h1>{' '}
+                </dt>{' '}
                 <dd className="ml-1 inline">
                   How fast can you solve a problem?
                 </dd>
               </div>
               <div className="relative pl-9">
-                <h1 className="text-md inline font-semibold text-green-400">
+                <dt className="text-md inline font-semibold text-green-400">
                   <Battery50Icon
                     className="absolute top-1 left-1 h-5 w-5 text-green-400"
                     aria-hidden="true"
                   />
                   Efficiency
-                </h1>{' '}
+                </dt>{' '}
                 <dd className="ml-1 inline">
                   How efficient are your actions in the terminal?
                 </dd>
               </div>
               <div className="relative pl-9">
-                <h1 className="text-md inline font-semibold text-purple-400">
+                <dt className="text-md inline font-semibold text-purple-400">
                   <CheckBadgeIcon
                     className="absolute top-1 left-1 h-5 w-5 text-purple-400"
                     aria-hidden="true"
                   />
                   Recommendation
-                </h1>{' '}
+                </dt>{' '}
                 <dd className="ml-1 inline">
                   Based on your performance, what should you practice next?
                 </dd>
@@ -87,7 +87,10 @@ export function LearningPanel() {
             </p>
           </div>
           <div className=" mx-auto text-center  w-full text-4xl font-semibold text-white">
-            <img  src="./group24.png"></img>
+            <img
+              src="./group24.png"
+              alt="Personalized dynamic learning roadmap preview"
+            />
           </div>
         </div>
       </div>

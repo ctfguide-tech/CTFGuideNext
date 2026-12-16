@@ -1,9 +1,11 @@
-import { motion } from 'framer-motion';
+import { m } from 'framer-motion';
 
 const UpNextCard = ({ title, description, type, image, currentPage, totalPages, lastPageTitle }) => {
     if (type === 'lab') {
+        const safeTotal = totalPages || 1;
+        const progress = Math.max(0, Math.min(1, (currentPage + 1) / safeTotal));
         return (
-            <motion.div 
+            <m.div 
                 whileHover={{ scale: 1.02 }}
                 className="relative h-full overflow-hidden rounded-2xl bg-gradient-to-br from-[#2b2b2b] to-[#1c1c1c] shadow-lg border border-[#3d3d3d] cursor-pointer"
             >
@@ -18,8 +20,8 @@ const UpNextCard = ({ title, description, type, image, currentPage, totalPages, 
                                 </div>
                                 <div className="w-full h-1.5 bg-[#3d3d3d] rounded-full overflow-hidden">
                                     <div 
-                                        className="h-full bg-blue-500 rounded-full transition-all duration-300"
-                                        style={{ width: `${(currentPage + 1) / totalPages * 100}%` }}
+                                        className="h-full bg-blue-500 rounded-full transition-transform duration-300 origin-left"
+                                        style={{ transform: `scaleX(${progress})` }}
                                     />
                                 </div>
                             </div>
@@ -32,15 +34,15 @@ const UpNextCard = ({ title, description, type, image, currentPage, totalPages, 
                     </div>
                 </div>
                 <div className="absolute inset-0 z-0 opacity-20 transition-opacity duration-300 hover:opacity-30">
-                    {image && <img src={image} alt={title} className="object-cover w-full h-full" />}
+                    {image && <img src={image} alt={title || ''} className="object-cover w-full h-full" />}
                 </div>
-            </motion.div>
+            </m.div>
         );
     }
 
     if (type === 'task') {
         return (
-            <motion.div 
+            <m.div 
                 whileHover={{ scale: 1.02 }}
                 className="relative h-full overflow-hidden rounded-2xl bg-gradient-to-br from-[#B45309] to-[#92400E] shadow-lg cursor-pointer"
             >
@@ -55,7 +57,7 @@ const UpNextCard = ({ title, description, type, image, currentPage, totalPages, 
                         </span>
                     </div>
                 </div>
-            </motion.div>
+            </m.div>
         );
     }
 

@@ -7,21 +7,17 @@ export default function ComingSoon() {
     <>
       <Head>
         <title>Coming Soon - CTFGuide</title>
-        <style>
-          @import
-          url('https://fonts.googleapis.com/css2?family=Poppins&display=swap');
-        </style>
       </Head>
       <StandardNav />
       <div className="flex min-h-full flex-col py-12 sm:px-6 lg:px-8">
         <div className="sm:mx-auto sm:w-full sm:max-w-md">
-          <h2 className="mt-6 text-center text-5xl font-bold tracking-tight text-white">
-            <i class="fas fa-gamepad"></i>
-          </h2>
+          <div className="mt-6 text-center text-5xl font-bold tracking-tight text-white" aria-hidden="true">
+            <i className="fas fa-gamepad" />
+          </div>
 
-          <h2 className="mt-1 text-center text-3xl font-bold tracking-tight text-white">
+          <h1 className="mt-1 text-center text-3xl font-bold tracking-tight text-white">
             CTF.live
-          </h2>
+          </h1>
 
           <h2 className="mt-2 text-center text-2xl font-bold tracking-tight text-white">
             This feature is coming soon.
@@ -38,7 +34,7 @@ export default function ComingSoon() {
             </p>
             <div className="mt-6">
               <Button
-                href="../dashboard"
+                href="/dashboard"
                 className="focus:shadow-outline-blue w-full rounded bg-blue-600 py-2 px-4 font-bold text-white hover:bg-blue-700 focus:bg-blue-700 focus:outline-none"
               >
                 Return to Dashboard

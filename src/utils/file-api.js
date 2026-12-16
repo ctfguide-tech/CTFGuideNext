@@ -13,9 +13,10 @@ export const getFile = async (fileId, filename) => {
   }
 
   const blob = await response.blob();
+  const objectUrl = URL.createObjectURL(blob);
 
   const tempLink = document.createElement('a');
-  tempLink.href = URL.createObjectURL(blob);
+  tempLink.href = objectUrl;
   tempLink.setAttribute('download', filename);
   tempLink.style.display = 'none';
   document.body.appendChild(tempLink);
@@ -23,7 +24,7 @@ export const getFile = async (fileId, filename) => {
   document.body.removeChild(tempLink);
 
   setTimeout(() => {
-    URL.revokeObjectURL(tempLink.href);
+    URL.revokeObjectURL(objectUrl);
   }, 100);
 }
 
@@ -34,6 +35,9 @@ export const getFileName = async (fileId) => {
     headers: {"Content-Type": "application/json"},
   };
   const response = await fetch(url, requestOptions);
+  if (!response.ok || !response.body) {
+    return null;
+  }
 
   const readableStream = response.body;
   const textDecoder = new TextDecoder();

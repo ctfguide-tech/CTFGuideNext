@@ -10,11 +10,13 @@ const Badge = ({
   badgeDescription,
   badgeReason,
 }) => {
+  const altText = badgeName || 'Achievement badge';
+
   return (
     <CusTooltip
       name={badgeName}
       description={badgeDescription}
-      icon={<img src={badgeImage} />}
+      icon={badgeImage ? <img src={badgeImage} alt={altText} /> : null}
       reason={badgeReason}
       date={createdAt}
     >
@@ -24,7 +26,9 @@ const Badge = ({
         data-tooltip-place="top"
       >
         <Tooltip id="badge-tooltip" />
-        <img src={badgeImage} width="100" className="mx-auto" />
+        {badgeImage ? (
+          <img src={badgeImage} alt={altText} width="100" className="mx-auto" />
+        ) : null}
       </div>
     </CusTooltip>
   );

@@ -1,31 +1,28 @@
 import React from 'react';
 import { Tooltip } from 'react-tooltip';
 
-const PieChart = ({ data }) => {
-  const [hoveredValue, setHoveredValue] = React.useState(null);
-  let colors = ['#1976D2', '#4CAF50', '#FB8C00', '#7E57C2', '#E57373'];
+const DIFFICULTY_SEGMENTS = [
+  { color: '#1976D2', label: 'Beginner' },
+  { color: '#4CAF50', label: 'Easy' },
+  { color: '#FB8C00', label: 'Medium' },
+  { color: '#7E57C2', label: 'Hard' },
+  { color: '#E57373', label: 'Insane' },
+];
 
-  const isAllZero = data.every(value => value === 0);
-
-  if (isAllZero) {
-    data = [1]
-    colors = ['#384c74']
-  }
-  const total = data.reduce((acc, value) => acc + value, 0);
+const PieChart = ({ data = [] }) => {
+  const safeData = Array.isArray(data) ? data : [];
+  const isAllZero = safeData.length === 0 || safeData.every((value) => value === 0);
+  const chartData = isAllZero ? [1] : safeData;
+  const segments = isAllZero
+    ? [{ color: '#384c74', label: 'Empty' }]
+    : DIFFICULTY_SEGMENTS;
+  const total = chartData.reduce((acc, value) => acc + value, 0);
 
   let startAngle = 0;
   const holeRadius = 0.8;
 
-  const handleMouseOver = (value) => {
-    setHoveredValue(value);
-  };
-
-  const handleMouseOut = () => {
-    setHoveredValue(null);
-  }
-
-
-  const donutSections = data.map((value, index) => {
+  const donutSections = chartData.map((value, index) => {
+    const segment = segments[index % segments.length];
     const percentage = (value / total) * 100;
     const angle = (percentage / 100) * 360;
     const endAngle = startAngle + angle;
@@ -50,36 +47,24 @@ const PieChart = ({ data }) => {
     `;
 
     const style = {
-      fill: colors[index % colors.length],
+      fill: segment.color,
       stroke: 'gray',
       strokeWidth: '0.01',
     };
 
-    let tooltipContent;
-    if (colors[index % colors.length] === '#1976D2') {
-      tooltipContent = `Beginner: ${value}`;
-    } else if (colors[index % colors.length] === '#4CAF50') {
-      tooltipContent = `Easy: ${value}`;
-    } else if (colors[index % colors.length] === '#FB8C00') {
-      tooltipContent = `Medium: ${value}`;
-    } else if (colors[index % colors.length] === '#7E57C2') {
-      tooltipContent = `Hard: ${value}`;
-    } else if (colors[index % colors.length] === '#E57373') {
-      tooltipContent = `Insane: ${value}`;
-    }
-
-
+    const tooltipContent = isAllZero ? undefined : `${segment.label}: ${value}`;
     startAngle += angle;
 
-    return <path
-      key={index}
-      d={pathData}
-      style={style}
-      data-tooltip-content={tooltipContent}
-      data-tooltip-id="pie-chart-tooltip"
-      data-tooltip-place="top"
-      onMouseOver={() => handleMouseOver(value)}
-      onMouseOut={handleMouseOut} />;
+    return (
+      <path
+        key={segment.label}
+        d={pathData}
+        style={style}
+        data-tooltip-content={tooltipContent}
+        data-tooltip-id="pie-chart-tooltip"
+        data-tooltip-place="top"
+      />
+    );
   });
 
   const centerX = 0;

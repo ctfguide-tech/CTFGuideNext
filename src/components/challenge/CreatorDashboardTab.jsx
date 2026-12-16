@@ -1,33 +1,40 @@
 import React, { useState, useEffect } from 'react';
-import axios from 'axios';
+import { fetchJson } from '@/utils/request';
+
+const TAB_ENDPOINTS = {
+  'Tab 1': 'https://api.example.com/tab1',
+  'Tab 2': 'https://api.example.com/tab2',
+  'Tab 3': 'https://api.example.com/tab3',
+};
+
+const DEFAULT_ENDPOINT = 'https://api.example.com/default';
 
 function TabContent({ activeTab }) {
   const [data, setData] = useState([]);
 
   useEffect(() => {
-    const fetchData = async () => {
-      let response;
+    let cancelled = false;
+    const controller = new AbortController();
 
-      console.log(activeTab);
-      switch (activeTab) {
-        case 'Tab 1':
-          response = await axios.get('https://api.example.com/tab1');
-          break;
-        case 'Tab 2':
-          response = await axios.get('https://api.example.com/tab2');
-          break;
-        case 'Tab 3':
-          response = await axios.get('https://api.example.com/tab3');
-          break;
-        default:
-          response = await axios.get('https://api.example.com/default');
-          break;
+    const loadTabData = async () => {
+      const endpoint = TAB_ENDPOINTS[activeTab] || DEFAULT_ENDPOINT;
+      try {
+        const result = await fetchJson(endpoint, { signal: controller.signal });
+        if (!cancelled && result.ok && Array.isArray(result.data)) {
+          setData(result.data);
+        }
+      } catch (error) {
+        if (error?.name !== 'AbortError') {
+          console.error('Failed to fetch tab content:', error);
+        }
       }
-
-      setData(response.data);
     };
 
-    fetchData();
+    loadTabData();
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
   }, [activeTab]);
 
   return (

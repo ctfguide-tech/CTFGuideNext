@@ -28,8 +28,12 @@ export default function Upgrade({ open, setOpen }) {
         data: {},
       }
 
-      const session = await request(`${process.env.NEXT_PUBLIC_API_URL}/payments/stripe/create-checkout-session`, "POST", body);
-      if (session.error) {
+      const session = await request(
+        `${process.env.NEXT_PUBLIC_API_URL}/payments/stripe/create-checkout-session`,
+        'POST',
+        body
+      );
+      if (!session || session.error || !stripe) {
         console.log('Creating the stripe session failed');
         return;
       }
@@ -78,7 +82,11 @@ export default function Upgrade({ open, setOpen }) {
                                     ))}
                                 </ul>
 
-                                <button onClick={hideModal} className=" mt-6 px-4 py-1 bg-neutral-900 hover:bg-neutral-700 text-white">
+                                <button
+                                  type="button"
+                                  onClick={hideModal}
+                                  className="mt-6 px-4 py-1 bg-neutral-900 hover:bg-neutral-700 text-white"
+                                >
                           No, thanks.
                         </button>
                             </div>
@@ -91,13 +99,13 @@ export default function Upgrade({ open, setOpen }) {
                   <span className="text-5xl font-bold tracking-tight text-white">$5</span>
                   <span className="text-sm font-semibold leading-6 tracking-wide text-white">USD</span>
                 </p>
-                <a
-                  href="#"
-      onClick={activateCheckout}
+                <button
+                  type="button"
+                  onClick={activateCheckout}
                   className="mt-10 block w-full rounded-md bg-blue-600 px-3 py-2 text-center text-sm font-semibold text-white shadow-sm hover:bg-blue-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
                 >
                   Subscribe
-                </a>
+                </button>
                 <p className="mt-6 text-xs leading-5 text-white">
                   Invoices and receipts available for easy company reimbursement
                 </p>

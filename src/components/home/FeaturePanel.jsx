@@ -1,7 +1,5 @@
 import { CloudIcon, BookOpenIcon, TrophyIcon } from '@heroicons/react/20/solid';
-import React, { useRef } from 'react';
-import { motion } from 'framer-motion';
-import VisibilitySensor from 'react-visibility-sensor';
+import React from 'react';
 
 const features = [
   {
@@ -25,14 +23,6 @@ const features = [
 ];
 
 export function FeaturesPanel() {
-  const imageRef = useRef(null);
-
-  const handleVisibilityChange = (isVisible) => {
-    if (isVisible) {
-      imageRef.current.style.visibility = 'visible';
-    }
-  };
-
   return (
     <div
       className="overflow-hidden  py-24 sm:py-32"
@@ -66,7 +56,6 @@ export function FeaturesPanel() {
           </div>
           <div className='flex h-auto flex-1 lg:min-w-[475px] max-w-3xl'>
             <img
-              ref={imageRef}
               src="./mock2.png"
               alt="Product screenshot"
               className="object-contain rounded-xl shadow-xl h-auto m-auto ring-1 ring-gray-400/10 w-full"

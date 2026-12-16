@@ -56,9 +56,9 @@ const features = [
 
 
           <svg xmlns="http://www.w3.org/2000/svg" opacity=".5" fill="#fff"
-            viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-6 h-6">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
-            <path stroke-linecap="round" stroke-linejoin="round" d="M15.91 11.672a.375.375 0 0 1 0 .656l-5.603 3.113a.375.375 0 0 1-.557-.328V8.887c0-.286.307-.466.557-.327l5.603 3.112Z" />
+            viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-6 h-6">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+            <path strokeLinecap="round" strokeLinejoin="round" d="M15.91 11.672a.375.375 0 0 1 0 .656l-5.603 3.113a.375.375 0 0 1-.557-.328V8.887c0-.286.307-.466.557-.327l5.603 3.112Z" />
           </svg>
 
         </>
@@ -78,8 +78,8 @@ const features = [
 
 
 
-          <svg xmlns="http://www.w3.org/2000/svg" opacity=".5" fill="#fff" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-6 h-6">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M21.75 17.25v-.228a4.5 4.5 0 0 0-.12-1.03l-2.268-9.64a3.375 3.375 0 0 0-3.285-2.602H7.923a3.375 3.375 0 0 0-3.285 2.602l-2.268 9.64a4.5 4.5 0 0 0-.12 1.03v.228m19.5 0a3 3 0 0 1-3 3H5.25a3 3 0 0 1-3-3m19.5 0a3 3 0 0 0-3-3H5.25a3 3 0 0 0-3 3m16.5 0h.008v.008h-.008v-.008Zm-3 0h.008v.008h-.008v-.008Z" />
+          <svg xmlns="http://www.w3.org/2000/svg" opacity=".5" fill="#fff" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-6 h-6">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M21.75 17.25v-.228a4.5 4.5 0 0 0-.12-1.03l-2.268-9.64a3.375 3.375 0 0 0-3.285-2.602H7.923a3.375 3.375 0 0 0-3.285 2.602l-2.268 9.64a4.5 4.5 0 0 0-.12 1.03v.228m19.5 0a3 3 0 0 1-3 3H5.25a3 3 0 0 1-3-3m19.5 0a3 3 0 0 0-3-3H5.25a3 3 0 0 0-3 3m16.5 0h.008v.008h-.008v-.008Zm-3 0h.008v.008h-.008v-.008Z" />
           </svg>
 
 
@@ -135,6 +135,9 @@ function FeaturesMobile() {
         }
       }, { threshold: [0, 0.5] });
     }
+    return () => {
+      observer.current?.disconnect();
+    };
   }, []);
 
   return (
@@ -148,7 +151,7 @@ function FeaturesMobile() {
             width={2432}
             height={1442}
             muted
-            ref={(el) => setTimeout(() => { el && observer.current.observe(el) })}
+            ref={(el) => setTimeout(() => { el && observer.current?.observe(el) })}
 
             autoSave='true'
             loop
@@ -187,6 +190,9 @@ function FeaturesDesktop() {
         }
       }, { threshold: [0, 0.5] });
     }
+    return () => {
+      observer.current?.disconnect();
+    };
   }, []);
 
   const restartVideo = () => {
@@ -202,7 +208,7 @@ function FeaturesDesktop() {
     if (previousVideo.current !== null) {
       vid.play();
       previousVideo.current.pause();
-      previousVideo.current.currentTIme = 0;
+      previousVideo.current.currentTime = 0;
     }
 
     previousVideo.current = vid;

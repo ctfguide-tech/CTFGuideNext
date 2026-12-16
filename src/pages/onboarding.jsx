@@ -1,30 +1,40 @@
 import Head from 'next/head';
 import { OnboardingFlow } from '@/components/onboarding/OnboardingFlow';
-import { useEffect } from 'react';
-import { useRouter } from 'next/router';
-import request  from '@/utils/request';
 
+export async function getServerSideProps(context) {
+  const token = context.req?.cookies?.idToken;
+  const apiUrl = process.env.NEXT_PUBLIC_API_URL;
 
+  if (token && apiUrl) {
+    try {
+      const response = await fetch(`${apiUrl}/account`, {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+      });
 
+      if (response.ok) {
+        const data = await response.json();
+        if (data && data.username) {
+          return {
+            redirect: {
+              destination: '/dashboard',
+              permanent: false,
+            },
+          };
+        }
+      }
+    } catch {
+      // Proceed to render onboarding when account check is unavailable
+    }
+  }
+
+  return { props: {} };
+}
 
 export default function Onboarding() {
-
-  const router = useRouter();
-
-  useEffect(() => {
-    const checkUser = async () => {
-      const response = await request(`${process.env.NEXT_PUBLIC_API_URL}/account`, 'GET', null);
-
-
-      if (response && response.username) {
-        console.log('User already onboarded');
-        router.push('/dashboard');
-    }
-    };
-    checkUser();
-  }, []);
-
-
   return (
     <>
       <Head>
@@ -36,7 +46,7 @@ export default function Onboarding() {
       </Head>
       <main>
         <div className="h-flex h-screen items-center justify-center">
-          <OnboardingFlow></OnboardingFlow>
+          <OnboardingFlow />
         </div>
       </main>
     </>

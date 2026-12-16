@@ -4,11 +4,16 @@ export function FadeInSection(props) {
   const [isVisible, setVisible] = useState(true);
   const domRef = useRef();
   useEffect(() => {
+    const node = domRef.current;
+    if (!node) return undefined;
     const observer = new IntersectionObserver((entries) => {
       entries.forEach((entry) => setVisible(entry.isIntersecting));
     });
-    observer.observe(domRef.current);
-    return () => observer.unobserve(domRef.current);
+    observer.observe(node);
+    return () => {
+      observer.unobserve(node);
+      observer.disconnect();
+    };
   }, []);
   return (
     <div

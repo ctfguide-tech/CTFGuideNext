@@ -1,27 +1,10 @@
-import Head from 'next/head';
-import { StandardNav } from '@/components/StandardNav';
-import { Footer } from '@/components/Footer';
-import { useEffect, useState } from 'react';
-import { Header } from '@/components/Header';
-import { loadStripe } from '@stripe/stripe-js';
+import { useRef, useState } from 'react';
 import { Menu } from '@headlessui/react';
 
-const STRIPE_KEY = process.env.NEXT_PUBLIC_APP_STRIPE_KEY;
-const baseUrl = process.env.NEXT_PUBLIC_API_URL;
-
 export default function CancelSubscription() {
-    const [selectedCategory, setSelectedCategory] = useState('Tell us here!');
+    const selectedCategoryRef = useRef('Tell us here!');
     const [feedback, setFeedback] = useState('');
     const [showCustomOption, setShowCustomOption] = useState(false);
-
-    const handleOptionChange = (event) => {
-        const selectedOption = event.target.value;
-        if (selectedOption === 'custom') {
-            setShowCustomOption(true);
-        } else {
-            setShowCustomOption(false);
-        }
-    };
 
     const handleCustomOptionChange = (event) => {
         setFeedback(event.target.value);
@@ -40,46 +23,46 @@ export default function CancelSubscription() {
                         {/* Existing code */}
                         <Menu.Item>
                             {({ active }) => (
-                                <a
-                                    href="#"
+                                <button
+                                    type="button"
                                     className={`${active ? '' : ''
-                                        } group  flex items-center bg-neutral-800 px-4 py-2 text-sm text-white hover:bg-neutral-900`}
-                                    onClick={() =>
-                                        setSelectedCategory('Test')
-                                    }
+                                        } group flex w-full text-left items-center bg-neutral-800 px-4 py-2 text-sm text-white hover:bg-neutral-900`}
+                                    onClick={() => {
+                                        selectedCategoryRef.current = 'Test';
+                                    }}
                                 >
-                                    Wasn't using CTFGuide enough/anymore.
-                                </a>
+                                    Wasn&apos;t using CTFGuide enough/anymore.
+                                </button>
                             )}
                         </Menu.Item>
                         <Menu.Item>
                             {({ active }) => (
-                                <a
-                                    href="#"
+                                <button
+                                    type="button"
                                     className={`${active ? '' : ''
-                                        } group  flex items-center bg-neutral-800 px-4 py-2 text-sm text-white hover:bg-neutral-900`}
-                                    onClick={() =>
-                                        setSelectedCategory('Test')
-                                    }
+                                        } group flex w-full text-left items-center bg-neutral-800 px-4 py-2 text-sm text-white hover:bg-neutral-900`}
+                                    onClick={() => {
+                                        selectedCategoryRef.current = 'Test';
+                                    }}
                                 >
                                     Not Enough Features
-                                </a>
+                                </button>
                             )}
                         </Menu.Item>
                         {/* New menu item */}
                         <Menu.Item>
                             {({ active }) => (
-                                <a
-                                    href="#"
+                                <button
+                                    type="button"
                                     className={`${active ? '' : ''
-                                        } group  flex items-center bg-neutral-800 px-4 py-2 text-sm text-white hover:bg-neutral-900`}
+                                        } group flex w-full text-left items-center bg-neutral-800 px-4 py-2 text-sm text-white hover:bg-neutral-900`}
                                     onClick={() => {
-                                        setSelectedCategory('custom');
+                                        selectedCategoryRef.current = 'custom';
                                         setShowCustomOption(true);
                                     }}
                                 >
                                     Custom
-                                </a>
+                                </button>
                             )}
                         </Menu.Item>
                     </Menu.Items>
@@ -88,7 +71,11 @@ export default function CancelSubscription() {
             {/* Conditionally render the text input box */}
             {showCustomOption && (
                 <div>
+                    <label htmlFor="cancel-feedback-input" className="sr-only">
+                        Cancellation feedback
+                    </label>
                     <input
+                        id="cancel-feedback-input"
                         type="text"
                         value={feedback}
                         onChange={handleCustomOptionChange}

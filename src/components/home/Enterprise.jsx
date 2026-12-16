@@ -40,7 +40,7 @@ export function Enterprise() {
             </h1>
           </div>
           <div className="col-span-1 mx-auto my-auto md:flex md:items-center md:justify-center">
-            <img className="w-48 md:w-64" src="rocket.png" alt="Rocket image" />
+            <img className="w-48 md:w-64" src="/rocket.png" alt="Rocket illustration" />
           </div>
         </div>
       </div>

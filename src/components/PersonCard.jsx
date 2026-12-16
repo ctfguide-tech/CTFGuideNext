@@ -1,4 +1,4 @@
-import { motion } from 'framer-motion';
+import { m } from 'framer-motion';
 
 export default function PersonCard({ person }) {
   const variants = {
@@ -7,7 +7,7 @@ export default function PersonCard({ person }) {
   };
 
   return (
-    <motion.div
+    <m.div
       className="py-8 text-white"
     // whileHover={{ rotate: 360 }}
     >
@@ -20,7 +20,7 @@ export default function PersonCard({ person }) {
       <h1 className="mt-4 text-center text-xl font-bold text-blue-500">{person.personName}</h1>
       <h2 className='text-center'>{person.position}</h2>
       <hr className='mt-4 text-center border-gray-500 w-4/5 mx-auto'></hr>
-      <motion.p
+      <m.p
         className="mt-4 text-justify text-lg px-2 leading-relaxed text-gray-300"
         variants={variants}
         initial="hidden"
@@ -28,7 +28,7 @@ export default function PersonCard({ person }) {
         transition={{ duration: 0 }}
       >
         {person.bio}
-      </motion.p>
-    </motion.div>
+      </m.p>
+    </m.div>
   );
 };

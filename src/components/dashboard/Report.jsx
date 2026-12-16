@@ -1,87 +1,116 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Head from 'next/head';
-import { motion } from 'framer-motion';
+import { m } from 'framer-motion';
 import request from '@/utils/request';
-import { ExclamationCircleIcon } from '@heroicons/react/20/solid';
+import ReportField from '@/components/extracted/shard-07/ReportField';
+
+const REPORT_TYPES = [
+  {
+    id: 'USER',
+    label: 'User Report',
+    description: 'Report a user for suspicious or inappropriate behavior',
+    checklist: ['User ID', 'Username', 'Issue Description'],
+    fields: [
+      { name: 'userId', label: 'User ID or Username', type: 'text', required: true },
+      { name: 'message', label: 'What did this user do?', type: 'textarea', required: true },
+    ],
+  },
+  {
+    id: 'CHALLENGE',
+    label: 'Challenge Issue',
+    description: 'Report issues with challenges, including incorrect flags or broken environments',
+    checklist: ['Challenge ID', 'Challenge Name', 'Issue Description'],
+    fields: [
+      { name: 'challengeId', label: 'Challenge ID', type: 'text', required: true },
+      { name: 'message', label: 'What is wrong with this challenge?', type: 'textarea', required: true },
+    ],
+  },
+  {
+    id: 'BUG',
+    label: 'Bug Report',
+    description: 'Report technical issues or bugs on the platform',
+    checklist: ['Steps to reproduce', 'Expected behavior', 'Actual behavior', 'Screenshots (if applicable)'],
+    fields: [
+      { name: 'url', label: 'Where did you find this bug?', type: 'text', required: true },
+      {
+        name: 'severity',
+        label: 'Severity',
+        type: 'select',
+        required: true,
+        options: [
+          { value: 'LOW', label: 'Low - Minor inconvenience' },
+          { value: 'MEDIUM', label: 'Medium - Affects functionality' },
+          { value: 'HIGH', label: 'High - Critical issue' },
+        ],
+      },
+      { name: 'message', label: 'Describe the bug and steps to reproduce', type: 'textarea', required: true },
+    ],
+  },
+  {
+    id: 'FEATURE',
+    label: 'Feature Request',
+    description: 'Suggest new features or improvements',
+    checklist: ['Clear description of the feature', 'Use cases', 'Potential benefits'],
+    fields: [
+      {
+        name: 'featureType',
+        label: 'Type of Feature',
+        type: 'select',
+        required: true,
+        options: [
+          { value: 'ENHANCEMENT', label: 'Enhancement to existing feature' },
+          { value: 'NEW', label: 'New feature' },
+          { value: 'INTEGRATION', label: 'Third-party integration' },
+        ],
+      },
+      { name: 'message', label: 'Describe your feature request', type: 'textarea', required: true },
+    ],
+  },
+];
+
+const INITIAL_FORM_DATA = {
+  type: 'USER',
+  message: '',
+  userId: '',
+  challengeId: '',
+  url: '',
+  severity: 'LOW',
+  featureType: 'ENHANCEMENT',
+};
 
 export default function ReportForm() {
-  const [formData, setFormData] = useState({
-    type: 'USER',
-    message: '',
-    userId: '',
-    challengeId: '',
-    url: '',
-    severity: 'LOW',
-    featureType: 'ENHANCEMENT'
-  });
+  const [formData, setFormData] = useState(INITIAL_FORM_DATA);
   const [status, setStatus] = useState({ show: false, isError: false, message: '' });
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const hideTimerRef = useRef(null);
 
-  const reportTypes = [
-    { 
-      id: 'USER', 
-      label: 'User Report',
-      description: 'Report a user for suspicious or inappropriate behavior',
-      fields: [
-        { name: 'userId', label: 'User ID or Username', type: 'text', required: true },
-        { name: 'message', label: 'What did this user do?', type: 'textarea', required: true }
-      ]
-    },
-    { 
-      id: 'CHALLENGE', 
-      label: 'Challenge Issue',
-      description: 'Report issues with challenges, including incorrect flags or broken environments',
-      fields: [
-        { name: 'challengeId', label: 'Challenge ID', type: 'text', required: true },
-        { name: 'message', label: 'What is wrong with this challenge?', type: 'textarea', required: true }
-      ]
-    },
-    { 
-      id: 'BUG', 
-      label: 'Bug Report',
-      description: 'Report technical issues or bugs on the platform',
-      fields: [
-        { name: 'url', label: 'Where did you find this bug?', type: 'text', required: true },
-        { name: 'severity', label: 'Severity', type: 'select', required: true,
-          options: [
-            { value: 'LOW', label: 'Low - Minor inconvenience' },
-            { value: 'MEDIUM', label: 'Medium - Affects functionality' },
-            { value: 'HIGH', label: 'High - Critical issue' }
-          ]
-        },
-        { name: 'message', label: 'Describe the bug and steps to reproduce', type: 'textarea', required: true }
-      ]
-    },
-    { 
-      id: 'FEATURE', 
-      label: 'Feature Request',
-      description: 'Suggest new features or improvements',
-      fields: [
-        { name: 'featureType', label: 'Type of Feature', type: 'select', required: true,
-          options: [
-            { value: 'ENHANCEMENT', label: 'Enhancement to existing feature' },
-            { value: 'NEW', label: 'New feature' },
-            { value: 'INTEGRATION', label: 'Third-party integration' }
-          ]
-        },
-        { name: 'message', label: 'Describe your feature request', type: 'textarea', required: true }
-      ]
-    }
-  ];
+  useEffect(() => {
+    return () => {
+      if (hideTimerRef.current) {
+        clearTimeout(hideTimerRef.current);
+      }
+    };
+  }, []);
+
+  const currentReportType =
+    REPORT_TYPES.find((type) => type.id === formData.type) || REPORT_TYPES[0];
+
+  const handleFieldChange = (name, value) => {
+    setFormData((prev) => ({ ...prev, [name]: value }));
+  };
 
   const handleSubmit = async (event) => {
     event.preventDefault();
     setIsSubmitting(true);
 
     try {
-      const currentType = reportTypes.find(type => type.id === formData.type);
-      
       const payload = Object.entries(formData).reduce((acc, [key, value]) => {
-        if (value && (
-          key === 'type' || 
-          key === 'message' || 
-          currentType.fields.some(field => field.name === key)
-        )) {
+        if (
+          value &&
+          (key === 'type' ||
+            key === 'message' ||
+            currentReportType.fields.some((field) => field.name === key))
+        ) {
           acc[key] = value;
         }
         return acc;
@@ -95,29 +124,33 @@ export default function ReportForm() {
       setStatus({
         show: true,
         isError: false,
-        message: 'Thank you! Your report has been submitted successfully.'
+        message: 'Thank you! Your report has been submitted successfully.',
       });
-      
-      setFormData(prev => ({ 
-        ...prev, 
-        message: '', 
-        userId: '', 
-        challengeId: '', 
-        url: '' 
+
+      setFormData((prev) => ({
+        ...prev,
+        message: '',
+        userId: '',
+        challengeId: '',
+        url: '',
       }));
-    } catch (error) {
+    } catch {
       setStatus({
         show: true,
         isError: true,
-        message: 'Failed to submit report. Please try again later.'
+        message: 'Failed to submit report. Please try again later.',
       });
     } finally {
       setIsSubmitting(false);
-      setTimeout(() => setStatus(prev => ({ ...prev, show: false })), 4000);
+      if (hideTimerRef.current) {
+        clearTimeout(hideTimerRef.current);
+      }
+      hideTimerRef.current = setTimeout(
+        () => setStatus((prev) => ({ ...prev, show: false })),
+        4000
+      );
     }
   };
-
-  const currentReportType = reportTypes.find(type => type.id === formData.type);
 
   return (
     <div className="min-h-screen">
@@ -126,7 +159,6 @@ export default function ReportForm() {
       </Head>
 
       <div className="px-4 py-8 sm:px-6 lg:px-8">
-        {/* Header */}
         <div className="mb-8">
           <h2 className="text-3xl font-bold tracking-tight text-white">
             Submit a Report
@@ -136,33 +168,32 @@ export default function ReportForm() {
           </p>
         </div>
 
-        {/* Main Form */}
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
-          {/* Left Column - Report Type Selection */}
           <div className="bg-[#212121] p-6 rounded-lg">
-            <h3 className="text-lg font-medium text-white mb-4">Report Type</h3>
+            <label
+              htmlFor="report-type"
+              className="block text-lg font-medium text-white mb-4"
+            >
+              Report Type
+            </label>
             <select
+              id="report-type"
               value={formData.type}
-              onChange={(e) => setFormData({ 
-                ...formData, 
-                type: e.target.value,
-                message: '',
-                userId: '',
-                challengeId: '',
-                url: '',
-                severity: 'LOW',
-                featureType: 'ENHANCEMENT'
-              })}
+              onChange={(e) =>
+                setFormData({
+                  ...INITIAL_FORM_DATA,
+                  type: e.target.value,
+                })
+              }
               className="w-full rounded bg-[#2a2a2a] border-none px-3 py-2 text-white focus:ring-2 focus:ring-blue-500"
             >
-              {reportTypes.map(type => (
+              {REPORT_TYPES.map((type) => (
                 <option key={type.id} value={type.id}>
                   {type.label}
                 </option>
               ))}
             </select>
 
-            {/* Type Description */}
             <div className="mt-4 p-4 bg-[#2a2a2a] rounded-lg">
               <p className="text-sm text-gray-400 mb-4">
                 {currentReportType.description}
@@ -171,80 +202,23 @@ export default function ReportForm() {
                 What to include:
               </h4>
               <ul className="text-sm text-gray-400 list-disc list-inside">
-                {formData.type === 'CHALLENGE' && (
-                  <>
-                    <li>Challenge ID</li>
-                    <li>Challenge Name</li>
-                    <li>Issue Description</li>
-                  </>
-                )}
-                {formData.type === 'USER' && (
-                  <>
-                    <li>User ID</li>
-                    <li>Username</li>
-                    <li>Issue Description</li>
-                  </>
-                )}
-                {formData.type === 'BUG' && (
-                  <>
-                    <li>Steps to reproduce</li>
-                    <li>Expected behavior</li>
-                    <li>Actual behavior</li>
-                    <li>Screenshots (if applicable)</li>
-                  </>
-                )}
-                {formData.type === 'FEATURE' && (
-                  <>
-                    <li>Clear description of the feature</li>
-                    <li>Use cases</li>
-                    <li>Potential benefits</li>
-                  </>
-                )}
+                {currentReportType.checklist.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
               </ul>
             </div>
           </div>
 
-          {/* Right Column - Dynamic Form Fields */}
           <div className="lg:col-span-2">
             <div className="bg-[#212121] rounded-lg p-6">
               <form onSubmit={handleSubmit} className="space-y-6">
-                {currentReportType.fields.map(field => (
-                  <div key={field.name} className="space-y-1">
-                    <label className="block text-sm font-medium text-gray-200">
-                      {field.label}
-                    </label>
-                    {field.type === 'select' ? (
-                      <select
-                        value={formData[field.name]}
-                        onChange={(e) => setFormData({ ...formData, [field.name]: e.target.value })}
-                        className="w-full rounded bg-[#2a2a2a] border-none px-3 py-2 text-white focus:ring-2 focus:ring-blue-500"
-                        required={field.required}
-                      >
-                        {field.options?.map(option => (
-                          <option key={option.value} value={option.value}>
-                            {option.label}
-                          </option>
-                        ))}
-                      </select>
-                    ) : field.type === 'textarea' ? (
-                      <textarea
-                        value={formData[field.name]}
-                        onChange={(e) => setFormData({ ...formData, [field.name]: e.target.value })}
-                        className="w-full rounded bg-[#2a2a2a] border-none px-3 py-2 text-white focus:ring-2 focus:ring-blue-500 min-h-[120px]"
-                        required={field.required}
-                        placeholder={`Enter ${field.label.toLowerCase()}...`}
-                      />
-                    ) : (
-                      <input
-                        type="text"
-                        value={formData[field.name]}
-                        onChange={(e) => setFormData({ ...formData, [field.name]: e.target.value })}
-                        className="w-full rounded bg-[#2a2a2a] border-none px-3 py-2 text-white focus:ring-2 focus:ring-blue-500"
-                        required={field.required}
-                        placeholder={`Enter ${field.label.toLowerCase()}...`}
-                      />
-                    )}
-                  </div>
+                {currentReportType.fields.map((field) => (
+                  <ReportField
+                    key={field.name}
+                    field={field}
+                    value={formData[field.name]}
+                    onChange={handleFieldChange}
+                  />
                 ))}
 
                 <div className="pt-4">
@@ -262,9 +236,8 @@ export default function ReportForm() {
         </div>
       </div>
 
-      {/* Status Notification */}
       {status.show && (
-        <motion.div
+        <m.div
           className={`fixed bottom-6 right-6 rounded-md p-4 ${
             status.isError ? 'bg-red-500' : 'bg-green-500'
           }`}
@@ -275,7 +248,7 @@ export default function ReportForm() {
           <div className="flex items-center">
             <span className="text-white">{status.message}</span>
           </div>
-        </motion.div>
+        </m.div>
       )}
     </div>
   );

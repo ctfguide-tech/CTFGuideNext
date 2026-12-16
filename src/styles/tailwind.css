@@ -33,7 +33,7 @@
   50%  {background-position: 0 -9.6px ,8px 9.6px; transform:rotate(90deg)}
   100% {background-position: 0 -19.2px,8px 19.2px;transform:rotate(180deg)}
 }
-@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap');
+/* Self-hosted via next/font/google in _app.jsx */
 @import "~@uiw/react-markdown-editor/markdown-editor.css";
 
 @layer utilities {
@@ -221,8 +221,8 @@ html {
 
 body {
   background-color:#0A0A0A;
-  font-family: 'Poppins', sans-serif;
-  height: "100%";
+  font-family: var(--font-poppins), 'Poppins', sans-serif;
+  height: 100%;
 }
 
 .typewriter  {

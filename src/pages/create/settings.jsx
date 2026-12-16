@@ -16,21 +16,23 @@ export default function CreatorSettings() {
     displayEarnings: false,
   });
 
-  const [loading, setLoading] = useState(true);
-
   useEffect(() => {
+    let cancelled = false;
     const fetchSettings = async () => {
       try {
         const response = await request(`${process.env.NEXT_PUBLIC_API_URL}/account/creator/settings`, 'GET', null);
-        setSettings(response);
-        setLoading(false);
+        if (!cancelled && response) {
+          setSettings(response);
+        }
       } catch (error) {
         console.error('Failed to fetch settings:', error);
-        setLoading(false);
       }
     };
 
     fetchSettings();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const updateSetting = async (key, value) => {
@@ -69,14 +71,14 @@ export default function CreatorSettings() {
                 href="/create/earnings"
                 className="text-sm font-medium border-b-2 h-full flex items-center transition-colors border-transparent text-neutral-400 hover:text-white hover:border-[#333333]"
               >
-                <i className="fas fa-wallet mr-2"></i>
+                <i className="fas fa-wallet mr-2" aria-hidden="true"></i>
                 Earnings
               </Link>
               <Link 
                 href="/create/settings"
                 className="text-sm font-medium border-b-2 h-full flex items-center transition-colors border-blue-500 text-white"
               >
-                <i className="fas fa-cog mr-2"></i>
+                <i className="fas fa-cog mr-2" aria-hidden="true"></i>
                 Creator Settings
               </Link>
             </div>

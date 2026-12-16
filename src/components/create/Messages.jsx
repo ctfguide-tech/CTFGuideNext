@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { fetchJson } from '@/utils/request';
+import { formatUtcDateTime } from '@/utils/formatters';
 
 function MessagesMenu({ id }) {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -6,21 +8,25 @@ function MessagesMenu({ id }) {
 
   const handleClick = async () => {
     try {
-      fetch(`${process.env.NEXT_PUBLIC_API_URL}/challenges/${id}/messages`, {
-        method: 'GET',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: 'Bearer ' + localStorage.getItem('idToken'),
-        },
-      })
-        .then((res) => res.json())
-        .then((data) => {
-          setMessages(response.data);
-          setMenuOpen(true);
-        })
-        .catch((err) => {
-          console.log(err);
-        });
+      const result = await fetchJson(
+        `${process.env.NEXT_PUBLIC_API_URL}/challenges/${id}/messages`,
+        {
+          method: 'GET',
+          includeAuth: true,
+        }
+      );
+
+      if (!result.ok) {
+        return;
+      }
+
+      const list = Array.isArray(result.data)
+        ? result.data
+        : Array.isArray(result.data?.data)
+          ? result.data.data
+          : [];
+      setMessages(list);
+      setMenuOpen(true);
     } catch (error) {
       console.error(error);
     }
@@ -29,21 +35,24 @@ function MessagesMenu({ id }) {
   return (
     <div>
       <div className="rounded-md bg-[#3B82F6] hover:bg-[#468dff]">
-        <button onClick={handleClick}>
-          <div className="mx-auto my-auto flex h-10 text-center">
-            <h1 className="mx-auto my-auto text-lg font-semibold text-white">
-              See Admin Messages
-            </h1>
-          </div>
+        <button type="button" onClick={handleClick} className="w-full">
+          <span className="mx-auto my-auto flex h-10 items-center justify-center text-center text-lg font-semibold text-white">
+            See Admin Messages
+          </span>
         </button>
       </div>
       {menuOpen && (
         <div>
-          {messages.map((message, index) => (
-            <div key={index}>
+          {messages.map((message) => (
+            <div
+              key={
+                message.id ||
+                `${message.title || 'message'}-${message.createdAt || ''}-${message.content || ''}`
+              }
+            >
               <h3>{message.title || 'No title provided!'}</h3>
               <p>{message.content || 'No text provided!'}</p>
-              <p>{message.createdAt}</p>
+              <p>{formatUtcDateTime(message.createdAt, message.createdAt || '')}</p>
             </div>
           ))}
         </div>
