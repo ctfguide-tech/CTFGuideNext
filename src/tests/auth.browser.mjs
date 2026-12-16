@@ -11,24 +11,39 @@ const password = 'TestOnly42!';
 const submit = 'form button[type=submit]';
 const sessionToken = 'mock-session';
 const googleEmail = 'google@example.invalid';
-const googleCredential = `mock.${Buffer.from(JSON.stringify({ email: googleEmail })).toString('base64url')}.mock`;
+const googleButton = 'button[type="button"][data-google-button]';
+const googleCredential = { accessToken: 'mock-access-token' };
+const userInfo = 'https://openidconnect.googleapis.com/v1/userinfo';
+const userInfoRequest = { path: userInfo, authorization: 'Bearer ' + googleCredential.accessToken };
+const googleLoginRequest = {
+  path: '/account/login',
+  data: { email: googleEmail, accountType: 'GOOGLE', credential: googleCredential },
+};
 const googleScript = `
-  window.google = { accounts: { id: {
-    initialize({ callback }) { this.callback = callback; },
-    renderButton(container, { width, text, theme }) {
-      const button = document.createElement('button');
-      button.id = 'mock-google';
-      button.textContent = text === 'continue_with' ? 'Continue with Google' : 'Sign in';
-      button.dataset.theme = theme;
-      button.style.width = width + 'px';
-      button.style.height = '40px';
-      button.onclick = () => this.callback({ credential: '${googleCredential}' });
-      container.replaceChildren(button);
+  window.google = { accounts: { oauth2: {
+    initTokenClient({ callback, error_callback }) {
+      window.googleReady = true;
+      return {
+        requestAccessToken() {
+          // Exercise Chrome's actual popup policy without loading any external page.
+          const outcome = window.nextGoogleOutcome;
+          delete window.nextGoogleOutcome;
+          const popup = outcome !== 'popup_failed_to_open' && window.open('about:blank', '_blank', 'popup');
+          if (popup) popup.close();
+          setTimeout(() => {
+            if (!popup) error_callback({ type: 'popup_failed_to_open' });
+            else if (outcome === 'popup_closed') error_callback({ type: outcome });
+            else callback({ access_token: '${googleCredential.accessToken}', token_type: 'Bearer' });
+            window.lastGoogleOutcome = popup ? (outcome || 'success') : 'popup_failed_to_open';
+          }, 0);
+        }
+      };
     }
   } } };
 `;
 const fixtures = {
   '/account/login': [401, { success: false, message: 'Incorrect email or password' }],
+  '/account/register': [200, { success: true, token: sessionToken }],
   '/account/check-email': [200, { success: true }],
   '/email/send': [200, { success: true }],
   '/email/verify': [400, { success: false, message: 'Incorrect or expired code' }],
@@ -45,11 +60,18 @@ async function mockAuth(page) {
       'Access-Control-Allow-Origin': base.origin,
       'Access-Control-Allow-Credentials': 'true',
       'Access-Control-Allow-Headers': 'authorization, content-type',
-      'Access-Control-Allow-Methods': 'POST, OPTIONS',
+      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
     };
     if (method === 'OPTIONS') return request.respond({ status: 204, headers });
     if (url.origin === 'https://accounts.google.com' && url.pathname === '/gsi/client') {
       return request.respond({ status: 200, contentType: 'application/javascript', body: googleScript });
+    }
+    if (method === 'GET' && url.href === userInfo) {
+      calls.push({ path: url.href, authorization: request.headers().authorization });
+      return request.respond({
+        status: 200, headers, contentType: 'application/json',
+        body: JSON.stringify({ sub: 'test-user', email: googleEmail, email_verified: true }),
+      });
     }
     if (url.origin === base.origin && url.pathname === '/api/auth/session') {
       if (method === 'POST') {
@@ -88,30 +110,30 @@ async function checkWidth(page, step) {
 }
 
 async function waitForError(page) {
-  await page.waitForFunction(() => [...document.querySelectorAll('[role="alert"]')]
+  await page.waitForFunction(() => [...document.querySelectorAll('form [role="alert"]')]
     .some((el) => el.getBoundingClientRect().height && el.textContent.trim()));
 }
 
 async function checkGoogleButton(page) {
-  await page.waitForSelector('[data-google-button] #mock-google', { visible: true });
-  const result = await page.$eval('[data-google-button]', (surface, submitSelector) => {
-    const { width, height } = surface.getBoundingClientRect();
+  await page.waitForFunction(() => window.googleReady);
+  await page.waitForSelector(googleButton + ':enabled', { visible: true });
+  const result = await page.$eval(googleButton, (button, submitSelector) => {
+    button.scrollIntoView({ block: 'center', behavior: 'instant' });
+    const { x, y, width, height } = button.getBoundingClientRect();
     const primary = document.querySelector(submitSelector).getBoundingClientRect();
-    const google = surface.querySelector('#mock-google');
-    const controls = surface.querySelectorAll('button, a[href], [role="button"], [tabindex="0"]');
+    const icon = button.querySelector('svg[aria-hidden="true"]');
     return {
-      label: surface.innerText.trim(),
-      theme: google.dataset.theme,
-      visible: google.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }),
-      controls: [...controls].map((control) => control.id),
+      label: button.innerText.trim(),
+      iconVisible: icon?.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }),
+      hitTarget: button.contains(document.elementFromPoint(x + width / 2, y + height / 2)),
       size: [width, height],
       submitSize: [primary.width, primary.height],
     };
   }, submit);
   assert.equal(result.label, 'Continue with Google');
-  assert.equal(result.theme, 'filled_black');
-  assert.ok(result.visible, 'Hidden Google controls can be blocked by popup protection');
-  assert.deepEqual(result.controls, ['mock-google']);
+  assert.ok(result.iconVisible, 'Google logo must be visible');
+  assert.ok(result.hitTarget, 'The native Google button must receive clicks directly');
+  assert.equal(await page.$('main iframe'), null);
   assert.deepEqual(result.size, result.submitSize, 'Google and submit buttons should match');
 }
 
@@ -135,16 +157,26 @@ for (const viewport of [{ width: 360, height: 800 }, { width: 1440, height: 900 
 
     await open('/login');
     await checkGoogleButton(page);
+    for (const outcome of ['popup_closed', 'popup_failed_to_open']) {
+      await page.evaluate((value) => { window.nextGoogleOutcome = value; }, outcome);
+      await page.click(googleButton);
+      await page.waitForFunction((value) => window.lastGoogleOutcome === value, {}, outcome);
+      await page.waitForSelector(googleButton + ':enabled', { visible: true });
+      if (outcome === 'popup_failed_to_open') {
+        await waitForError(page);
+        assert.match(await page.$eval('form [role="alert"]', (el) => el.innerText), /pop-?ups/i);
+      } else {
+        assert.equal(await page.$('form [role="alert"]'), null);
+      }
+      assert.deepEqual(calls, [], outcome + ' should not submit credentials');
+    }
     await page.focus(submit);
     await page.keyboard.press('Tab');
-    assert.equal(await page.evaluate(() => document.activeElement.id), 'mock-google');
+    assert.ok(await page.$(googleButton + ':focus'));
     await page.keyboard.press('Enter');
-    await waitForError(page);
-    assert.deepEqual(calls, [{
-      path: '/account/login',
-      data: { email: googleEmail, accountType: 'GOOGLE', credential: googleCredential },
-    }]);
-    assert.equal(await page.$eval('[role="alert"]', (el) => el.innerText), fixtures['/account/login'][1].message);
+    await page.waitForFunction((message) => document.querySelector('form [role="alert"]')?.innerText === message,
+      {}, fixtures['/account/login'][1].message);
+    assert.deepEqual(calls, [userInfoRequest, googleLoginRequest]);
     assert.equal(new URL(page.url()).pathname, '/login');
 
     calls.length = 0;
@@ -193,9 +225,24 @@ for (const viewport of [{ width: 360, height: 800 }, { width: 1440, height: 900 
     calls.length = 0;
     await open('/register');
     await checkGoogleButton(page);
-    await page.click('[data-google-button]');
+    await page.click(googleButton);
     await page.waitForSelector('#onboarding-username', { visible: true });
-    assert.deepEqual(calls, [{ path: '/account/check-email', data: { email: googleEmail } }]);
+    assert.deepEqual(calls, [userInfoRequest, { path: '/account/check-email', data: { email: googleEmail } }]);
+    await page.type('#onboarding-username', 'learner');
+    // Use the native setter so React sees the change, independent of the browser's date format.
+    await page.$eval('#onboarding-birthday', (input) => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, '2000-01-01');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await page.click('#onboarding-legal');
+    await page.click('button::-p-text(Start Hacking)');
+    await page.waitForFunction(() => location.pathname === '/dashboard');
+    const registration = calls[2];
+    assert.equal(registration.path, '/account/register');
+    assert.equal(registration.data.email, googleEmail);
+    assert.equal(registration.data.accountType, 'GOOGLE');
+    assert.deepEqual(registration.data.credential, googleCredential);
+    assert.deepEqual(calls.slice(3), [{ path: '/api/auth/session', data: { token: sessionToken } }]);
 
     calls.length = 0;
     responses['/account/login'] = [200, {
@@ -213,5 +260,17 @@ for (const viewport of [{ width: 360, height: 800 }, { width: 1440, height: 900 
       { path: '/api/auth/session', data: { token: sessionToken } },
     ]);
     assert.equal(await page.evaluate(() => localStorage.getItem('username')), 'learner');
+
+    calls.length = 0;
+    responses['/account/login'][1].body.accountType = 'GOOGLE';
+    await open('/login');
+    await checkGoogleButton(page);
+    await page.focus(googleButton);
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => location.pathname === '/dashboard');
+    assert.deepEqual(calls, [
+      userInfoRequest, googleLoginRequest,
+      { path: '/api/auth/session', data: { token: sessionToken } },
+    ]);
   });
 }
