@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import RFB from '@novnc/novnc';
+import { hydrateAuthSession } from '@/utils/request';
+import { getSession } from '@/utils/terminal-api';
 import {
   Maximize,
   Minimize,
@@ -22,6 +24,7 @@ export default function DesktopViewport({
   const display = useRef(null);
   const viewer = useRef(null);
   const [status, setStatus] = useState('Starting desktop…');
+  const [accessMessage, setAccessMessage] = useState('');
   const [fullscreen, setFullscreen] = useState(false);
   const [canExpand, setCanExpand] = useState(false);
   useEffect(() => {
@@ -39,6 +42,7 @@ export default function DesktopViewport({
     const host = display.current;
     let active = true;
     let rfb;
+    setAccessMessage('');
     setStatus('Starting desktop…');
     try {
       rfb = new RFB(host, session.wsUrl);
@@ -75,6 +79,38 @@ export default function DesktopViewport({
     }
   }, [session.wsUrl]);
 
+  const connected = status === 'Connected';
+  useEffect(() => {
+    if (!connected) return;
+    let active = true;
+    let pending = false;
+    // Refresh only the gateway's access lease. Replacing the socket ticket
+    // would interrupt input, and this request must not count as desktop use.
+    async function renew() {
+      if (pending) return;
+      pending = true;
+      try {
+        const token = await hydrateAuthSession();
+        if (active && token) await getSession(session.sessionId, token);
+      } catch (error) {
+        if (active && error.status === 403) {
+          setAccessMessage(
+            'An active Pro subscription is required for this desktop.',
+          );
+          viewer.current?.disconnect();
+        }
+        // Network errors can recover before the server-side lease expires.
+      } finally {
+        pending = false;
+      }
+    }
+    const interval = setInterval(renew, 60000);
+    return () => {
+      active = false;
+      clearInterval(interval);
+    };
+  }, [connected, session.sessionId]);
+
   function openTerminal() {
     const rfb = viewer.current;
     if (!rfb || status !== 'Connected') return;
@@ -97,12 +133,14 @@ export default function DesktopViewport({
     if (fullscreen) await document.exitFullscreen().catch(() => {});
     action();
   }
-  const connected = status === 'Connected';
   return (
     <div className={s.root} ref={root}>
       <div className={s.bar}>
         <span role="status" className={s.state} data-connected={connected}>
-          {status} · {minutesRemaining} min left
+          {status} · {minutesRemaining} min max
+          {session.idleTimeoutMinutes > 0 && (
+            <span>· Ends after {session.idleTimeoutMinutes} min idle</span>
+          )}
         </span>
         <div className={s.tools}>
           <button
@@ -163,7 +201,7 @@ export default function DesktopViewport({
           <div className={s.overlay}>
             {status === 'Disconnected' ? (
               <>
-                <p>Desktop connection closed.</p>
+                <p>{accessMessage || 'Desktop connection closed.'}</p>
                 <button type="button" disabled={disabled} onClick={onReconnect}>
                   Reconnect
                 </button>

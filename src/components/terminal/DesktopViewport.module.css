@@ -26,6 +26,7 @@
 }
 .state {
   color: #c6d1e2;
+  flex-wrap: wrap;
   white-space: nowrap;
   padding: 3px;
 }
@@ -84,7 +85,7 @@
   color: #b8c3d4;
   background: #0f131a;
 }
-@container (max-width:705px) {
+@container (max-width:815px) {
   .tools button span {
     display: none;
   }
