@@ -178,15 +178,10 @@
   line-height: 1.5;
 }
 
-.submit {
-  margin-top: 4px;
+.submit,
+.googleButton {
   font-size: 15px;
   font-weight: 600;
-  background: #2464e6;
-  border: 1px solid #3874f0;
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 12%),
-    0 4px 12px #08193840;
   color: white;
   height: 49px;
   display: flex;
@@ -195,6 +190,15 @@
   gap: 9px;
   border-radius: 10px;
   transition: background-color 150ms;
+}
+
+.submit {
+  margin-top: 4px;
+  background: #2464e6;
+  border: 1px solid #3874f0;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 12%),
+    0 4px 12px #08193840;
 }
 
 .submit:hover:enabled {
@@ -238,6 +242,47 @@
 .google {
   display: flow-root;
 }
+
+.googleButton {
+  position: relative;
+  overflow: hidden;
+  background: #1b1f28;
+  box-shadow: inset 0 0 0 1px #3d4452;
+}
+
+.googleButton > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.googleButton:hover {
+  background: #252b36;
+  box-shadow: inset 0 0 0 1px #586274;
+}
+
+.googleButton:active {
+  background: #151820;
+}
+
+.googleButton:focus-within {
+  outline: 2px solid var(--link);
+  outline-offset: 4px;
+}
+
+.google[inert] .googleButton {
+  opacity: 0.65;
+}
+
+/* Match Google's 40px interactive control to the full 49px button surface. */
+.googleControl {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transform: scaleY(1.225);
+  transform-origin: top;
+}
+
 .column > footer {
   font-size: 12px;
   color: #939bab;

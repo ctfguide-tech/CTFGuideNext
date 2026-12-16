@@ -11,17 +11,17 @@ const password = 'TestOnly42!';
 const submit = 'form button[type=submit]';
 const sessionToken = 'mock-session';
 const googleEmail = 'google@example.invalid';
+const googleCredential = `mock.${Buffer.from(JSON.stringify({ email: googleEmail })).toString('base64url')}.mock`;
 const googleScript = `
   window.google = { accounts: { id: {
     initialize({ callback }) { this.callback = callback; },
     renderButton(container, { width }) {
       const button = document.createElement('button');
       button.id = 'mock-google';
-      button.textContent = 'Continue with Google';
+      button.setAttribute('aria-label', 'Continue with Google');
       button.style.width = width + 'px';
-      button.onclick = () => this.callback({
-        credential: 'mock.' + btoa(JSON.stringify({ email: '${googleEmail}' })) + '.mock'
-      });
+      button.style.height = '40px';
+      button.onclick = () => this.callback({ credential: '${googleCredential}' });
       container.replaceChildren(button);
     }
   } } };
@@ -91,8 +91,29 @@ async function waitForError(page) {
     .some((el) => el.getBoundingClientRect().height && el.textContent.trim()));
 }
 
+async function checkGoogleButton(page) {
+  await page.waitForSelector('[data-google-button] #mock-google', { visible: true });
+  const result = await page.$eval('[data-google-button]', (surface, submitSelector) => {
+    const { width, height } = surface.getBoundingClientRect();
+    const primary = document.querySelector(submitSelector).getBoundingClientRect();
+    const icon = surface.querySelector('svg[aria-hidden="true"]');
+    const controls = surface.querySelectorAll('button, a[href], [role="button"], [tabindex="0"]');
+    return {
+      label: surface.innerText.trim(),
+      iconVisible: icon?.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }),
+      controls: [...controls].map((control) => control.id),
+      size: [width, height],
+      submitSize: [primary.width, primary.height],
+    };
+  }, submit);
+  assert.equal(result.label, 'Continue with Google');
+  assert.ok(result.iconVisible, 'Google logo must be visible');
+  assert.deepEqual(result.controls, ['mock-google']);
+  assert.deepEqual(result.size, result.submitSize, 'Google and submit buttons should match');
+}
+
 for (const viewport of [{ width: 360, height: 800 }, { width: 1440, height: 900 }]) {
-  test(`email sign-in, verification and Google registration at ${viewport.width}px`, async (t) => {
+  test(`email and Google sign-in and registration at ${viewport.width}px`, async (t) => {
     const browser = await puppeteer.launch();
     t.after(() => browser.close());
     const page = await browser.newPage();
@@ -110,6 +131,20 @@ for (const viewport of [{ width: 360, height: 800 }, { width: 1440, height: 900 
     }
 
     await open('/login');
+    await checkGoogleButton(page);
+    await page.focus(submit);
+    await page.keyboard.press('Tab');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'mock-google');
+    await page.keyboard.press('Enter');
+    await waitForError(page);
+    assert.deepEqual(calls, [{
+      path: '/account/login',
+      data: { email: googleEmail, accountType: 'GOOGLE', credential: googleCredential },
+    }]);
+    assert.equal(await page.$eval('[role="alert"]', (el) => el.innerText), fixtures['/account/login'][1].message);
+    assert.equal(new URL(page.url()).pathname, '/login');
+
+    calls.length = 0;
     await page.type('#login-email', email);
     await page.type('#password', password);
     assert.equal(await page.$eval('#password', (el) => el.type), 'password');
@@ -154,8 +189,8 @@ for (const viewport of [{ width: 360, height: 800 }, { width: 1440, height: 900 
 
     calls.length = 0;
     await open('/register');
-    await page.waitForSelector('#mock-google', { visible: true });
-    await page.click('#mock-google');
+    await checkGoogleButton(page);
+    await page.click('[data-google-button]');
     await page.waitForSelector('#onboarding-username', { visible: true });
     assert.deepEqual(calls, [{ path: '/account/check-email', data: { email: googleEmail } }]);
 
