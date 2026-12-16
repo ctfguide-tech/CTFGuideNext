@@ -19,6 +19,7 @@
 
 .nav,
 .container,
+.creators,
 .steps,
 .community,
 .footer {
@@ -197,6 +198,29 @@
   color: #e0e7f5;
 }
 
+.creators {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(24px, 4vw, 60px);
+  padding-block: 34px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.creators img {
+  height: auto;
+  filter: brightness(0) invert(1);
+  opacity: 0.8;
+}
+
+/* Align the Amazon lettering with the other wordmarks above its smile. */
+.creators img:last-of-type {
+  transform: translateY(12%);
+}
+
 .steps {
   display: grid;
   --gap: clamp(48px, 7vw, 102px);
@@ -244,7 +268,7 @@
   grid-template-columns: 1fr 1fr;
   align-items: center;
   gap: 8%;
-  padding-block: 94px;
+  padding-block: 68px;
 }
 
 .community h2 {
@@ -256,6 +280,7 @@
 }
 
 .community p {
+  text-wrap: pretty;
   max-width: 450px;
 }
 
@@ -270,6 +295,7 @@
 }
 
 .community strong {
+  white-space: nowrap;
   color: #e5eeff;
   font-weight: 600;
 }
@@ -280,83 +306,6 @@
   min-height: 48px;
   font-size: 15px;
   font-weight: 570;
-}
-
-.board {
-  min-width: 0;
-  border: 1px solid #2a354d;
-  border-radius: 16px;
-  padding: 0 clamp(20px, 2vw, 32px) 8px;
-  background: #121a2b;
-}
-
-.boardHeading,
-.board li {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 64px;
-}
-
-.boardHeading {
-  border-bottom: 1px solid #303a51;
-}
-
-.boardHeading svg {
-  color: #ffcb74;
-}
-.boardHeading h3 {
-  font-size: 17px;
-  font-weight: 590;
-  letter-spacing: -0.025em;
-}
-.boardHeading span {
-  margin-left: auto;
-  color: var(--muted);
-  font-size: 14px;
-}
-
-.board li {
-  font-variant-numeric: tabular-nums;
-  font-size: 15px;
-  font-weight: 530;
-}
-
-.board li + li {
-  border-top: 1px solid var(--line);
-}
-.rank {
-  min-width: 26px;
-  color: var(--muted);
-  font-size: 14px;
-}
-.avatar {
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  font-size: 13px;
-  font-weight: 650;
-  color: #b7d8ff;
-  background: #203a62;
-}
-.board li:nth-child(2) .avatar {
-  color: #c4baff;
-  background: #342958;
-}
-.board li:nth-child(3) .avatar {
-  color: #9ee4dc;
-  background: #183f49;
-}
-.name {
-  overflow-wrap: anywhere;
-}
-.points {
-  margin-left: auto;
-  white-space: nowrap;
-  color: #c4d3ec;
 }
 
 .footer {
@@ -439,6 +388,25 @@
     justify-content: center;
     margin-top: 26px;
   }
+  .creators {
+    flex-wrap: wrap;
+    gap: 18px clamp(10px, 3.5vw, 32px);
+    padding-block: 28px;
+    font-size: 14px;
+    text-align: center;
+  }
+  .creators span:first-child {
+    flex-basis: 100%;
+  }
+  .creators img {
+    max-width: 25%;
+  }
+  .creators img:last-of-type {
+    max-width: 18%;
+  }
+  .creators span:last-child {
+    font-size: clamp(12px, 3vw, 14px);
+  }
   .steps {
     grid-template-columns: 1fr;
     gap: 32px;
@@ -512,23 +480,6 @@
     width: min(100%, 305px);
     font-size: 16px;
   }
-  .board {
-    padding: 0 16px 4px;
-  }
-  .board li {
-    font-size: 14px;
-    gap: 9px;
-    min-height: 60px;
-  }
-  .rank {
-    font-size: 13px;
-    min-width: 20px;
-  }
-  .avatar {
-    width: 32px;
-    height: 32px;
-    font-size: 12px;
-  }
   .community .primary {
     width: 100%;
   }
@@ -550,13 +501,6 @@
   }
   .outline {
     padding-inline: 10px;
-  }
-  .board {
-    padding-inline: 12px;
-  }
-  .board li {
-    gap: 7px;
-    font-size: 13px;
   }
   .footer nav {
     column-gap: 14px;

@@ -94,6 +94,31 @@ export function Hero({ signedIn }) {
           </div>
         </div>
       </section>
+      <p className={styles.creators}>
+        <span>Created by engineers from</span>
+        <Image
+          src="/companies/jpmorgan.svg"
+          alt="J.P. Morgan"
+          width={140}
+          height={30}
+          unoptimized
+        />
+        <Image
+          src="/companies/anduril.svg"
+          alt="Anduril"
+          width={130}
+          height={25}
+          unoptimized
+        />
+        <Image
+          src="/companies/amazon.svg"
+          alt="Amazon"
+          width={102}
+          height={34}
+          unoptimized
+        />
+        <span>and more</span>
+      </p>
       <ol
         id="how-it-works"
         className={styles.steps}

@@ -15,7 +15,7 @@ export async function getStaticProps() {
   const community = await getHomeCommunity();
   return {
     props: { community },
-    revalidate: community.members && community.leaders.length ? 900 : 60,
+    revalidate: community.leaders.length ? 900 : 60,
   };
 }
 

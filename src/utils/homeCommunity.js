@@ -1,9 +1,13 @@
-// Only these public fields should reach the homepage HTML and Next.js data.
-async function readPublic(path) {
+// Profile URLs are user-controlled. Only embed CTFGuide's public uploads.
+const publicAvatar =
+  /^https:\/\/imagedelivery\.net\/1Dym4oPRvM_5USnDWCdSCw\/[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}\/public$/;
+
+async function readLeaderboard() {
   try {
-    const response = await fetch(process.env.NEXT_PUBLIC_API_URL + path, {
-      signal: AbortSignal.timeout(3000),
-    });
+    const response = await fetch(
+      process.env.NEXT_PUBLIC_API_URL + '/leaderboard',
+      { signal: AbortSignal.timeout(3000) },
+    );
     if (response.ok) return await response.json();
   } catch {
     // A community API outage should never prevent registration.
@@ -11,12 +15,9 @@ async function readPublic(path) {
   return null;
 }
 
+// Only these public fields should reach the homepage HTML and Next.js data.
 export async function getHomeCommunity() {
-  const [directory, scores] = await Promise.all([
-    readPublic('/users?size=5'),
-    readPublic('/leaderboard'),
-  ]);
-  const count = directory?.totalEntries;
+  const scores = await readLeaderboard();
   const leaders = [];
   if (Array.isArray(scores?.leaderboard)) {
     for (const [index, entry] of scores.leaderboard.entries()) {
@@ -30,16 +31,20 @@ export async function getHomeCommunity() {
         totalPoints <= 0
       )
         continue;
-      leaders.push({
+      const leader = {
         rank: index + 1,
         username: user.username,
         points: totalPoints,
-      });
+      };
+      if (
+        typeof user.profileImage === 'string' &&
+        publicAvatar.test(user.profileImage)
+      ) {
+        leader.profileImage = user.profileImage;
+      }
+      leaders.push(leader);
       if (leaders.length === 3) break;
     }
   }
-  return {
-    members: Number.isSafeInteger(count) && count > 0 ? count : null,
-    leaders,
-  };
+  return { leaders };
 }
