@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-320 0 1440 960" width="1440" height="960">
+  <title>Study desk at the mountain lookout</title>
+  <defs>
+    <linearGradient id="sill" x2="0" y2="1">
+      <stop stop-color="#546cab"/><stop offset="1" stop-color="#1f305e"/>
+    </linearGradient>
+    <linearGradient id="wood" x1=".4" y1="0" x2=".5" y2="1">
+      <stop stop-color="#334a83"/><stop offset=".4" stop-color="#203058"/><stop offset="1" stop-color="#080e20"/>
+    </linearGradient>
+    <linearGradient id="metal" x2=".2" y2="1">
+      <stop stop-color="#d3e4ff"/><stop offset=".48" stop-color="#85a2e1"/><stop offset="1" stop-color="#364a89"/>
+    </linearGradient>
+    <linearGradient id="screen" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#1a3661"/><stop offset=".4" stop-color="#102442"/><stop offset="1" stop-color="#080f28"/>
+    </linearGradient>
+    <linearGradient id="pages" x2="1" y2="0">
+      <stop stop-color="#7898d1"/><stop offset=".8" stop-color="#c7deff"/><stop offset="1" stop-color="#88a4db"/>
+    </linearGradient>
+    <linearGradient id="ceramic">
+      <stop stop-color="#ffe6b4"/><stop offset=".22" stop-color="#ffbe6c"/><stop offset=".55" stop-color="#e87d41"/><stop offset="1" stop-color="#97443b"/>
+    </linearGradient>
+    <radialGradient id="pool">
+      <stop stop-color="#409fff" stop-opacity=".48"/><stop offset="1" stop-color="#4590ff" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="keys" width="19" height="7" patternUnits="userSpaceOnUse">
+      <rect width="16" height="5" rx="1" fill="#101938"/>
+    </pattern>
+  </defs>
+  <!-- Window overlooking the same summit as the learner homepage. -->
+  <path fill="#080f26" d="M-320 0H57V630H-320ZM846 0H1120V635H846ZM159 0h16v626h-16ZM742 0h16v626h-16Z"/>
+  <path fill="#283a6d" d="M57 0h29v638H57ZM816 0h30v637h-30ZM175 0h6v618h-6ZM736 0h6v618h-6Z"/>
+  <path fill="#90bfff" opacity=".66" d="M85 0h3v614h-3ZM813 0h3v615h-3ZM179 0h2v620h-2ZM736 0h2v620h-2Z"/>
+  <path fill="#c2eeff" opacity=".06" d="M560 0h82L181 523v-93ZM656 0h23L181 566v-27ZM816 148v67L464 615h-58Z"/>
+  <path fill="#101933" d="M-320 611H1120V960H-320Z"/>
+  <path fill="url(#sill)" d="M44 611h824l55 28H-30Z"/>
+  <path fill="#9bbcf8" d="M44 612h821l4 2H39Z"/>
+  <path fill="#0a122a" d="M-32 639h970v16H-32Z"/>
+  <path fill="url(#wood)" d="M-320 656H1120V960H-320Z"/>
+  <ellipse cx="425" cy="721" rx="493" ry="95" fill="url(#pool)"/>
+  <path fill="none" stroke="#82a5ed" opacity=".21" d="M0 666h973M100 703h212m333 0h284M94 748h810M-320 832h1440M108 656 0 832m771-176 132 176"/>
+  <path fill="#0a122b" opacity=".76" d="M12 685 210 666 654 688 794 706 688 717 770 750 125 759 202 723 39 730Z"/>
+  <!-- Textbooks -->
+  <g transform="translate(111 0)">
+    <path fill="#0b1b42" d="M-10 654h213v53H-10q-12-26 0-53Z"/>
+    <path fill="#5673cb" d="M-9 654h211v6H-9q-12 21-2 43-18-22 2-49Z"/>
+    <path fill="url(#pages)" d="M-5 660h202v39H-5q-9-20 0-39Z"/>
+    <path fill="#536a9d" d="M-4 674h161L1 677Zm1 13h200v2H-3Z"/>
+    <path fill="#e96845" d="M34 659h19v30l-9-6-10 6Z"/>
+    <path fill="#803b38" d="M6 618h173v36H6q-14-18 0-36Z"/>
+    <path fill="#fc8556" d="M6 618h173v4H5q-9 10-2 27-14-16 3-31Z"/>
+    <path fill="url(#pages)" d="M10 622h164v26H10q-8-13 0-26Z"/>
+    <path fill="#3d517b" d="M8 630h124L8 632Z"/>
+    <path fill="#18437b" d="M36 573h164v45H36q-18-21 0-45Z"/>
+    <path fill="#49b8cc" d="M36 573h164v6H34q-11 17 0 36-18-24 2-42Z"/>
+    <path fill="url(#pages)" d="M39 579h164v32H39q-9-16 0-32Z"/>
+    <path fill="#6781b8" d="M37 587h146v2H37Zm0 11h79l-79 2Z"/>
+  </g>
+  <!-- Enamel mug -->
+  <path fill="none" stroke="#d68155" stroke-width="13" d="M708 616q59-14 42 28-8 19-43 20"/>
+  <path fill="none" stroke="#ffe2a2" stroke-width="3" d="M713 611q48-10 46 18"/>
+  <path fill="url(#ceramic)" d="M633 590h87l-5 85q-1 19-38 19t-39-19Z"/>
+  <ellipse fill="#ffe2a8" cx="676.5" cy="590" rx="43.5" ry="11"/>
+  <ellipse fill="#492634" cx="676.5" cy="590" rx="38" ry="7"/>
+  <path fill="none" stroke="#fff4ce" stroke-width="3" opacity=".7" d="m640 599 3 62"/>
+  <path fill="none" stroke="#deecff" stroke-width="4" stroke-linecap="round" opacity=".55" d="M670 568c18-27-25-30-4-63M689 558c14-17-11-22 1-39"/>
+  <!-- Laptop -->
+  <rect fill="url(#metal)" x="273" y="420" width="338" height="265" rx="16"/>
+  <rect fill="#09132d" x="277" y="424" width="330" height="261" rx="13"/>
+  <rect fill="url(#screen)" stroke="#2f5490" x="287" y="438" width="310" height="229" rx="6"/>
+  <path fill="#304c7d" d="M287 444q0-6 6-6h298q6 0 6 6v17H287Z"/>
+  <circle cx="300" cy="450" r="3" fill="#ff8f79"/>
+  <circle cx="311" cy="450" r="3" fill="#ffcf78"/>
+  <circle cx="322" cy="450" r="3" fill="#6dd9cb"/>
+  <circle fill="#5479a8" cx="442" cy="431" r="2"/>
+  <path fill="#487cd6" opacity=".11" d="M287 461h170L287 651ZM475 461h46L338 667h-42Z"/>
+  <ellipse cx="442" cy="564" rx="155" ry="104" fill="url(#pool)" opacity=".44"/>
+  <path fill="none" stroke="#9cddff" stroke-width="11" stroke-linejoin="round" d="m399 535 29 28-29 28m43 0h42"/>
+  <path fill="url(#metal)" d="M274 681h336l58 50H215Z"/>
+  <path fill="#2e4679" d="M284 686h316l32 24H252Z"/>
+  <path fill="url(#keys)" d="M285 686h312l31 23H256Z"/>
+  <path fill="#718fd0" stroke="#aac8fb" d="M397 713h90l10 15H387Z"/>
+  <path fill="#364b77" d="M215 731h453q-2 12-18 12H230q-14 0-15-12Z"/>
+  <path fill="#b8d8ff" d="M215 731h453v3H215Z"/>
+  <path fill="#162746" d="M397 731h90l-5 5h-80Z"/>
+</svg>

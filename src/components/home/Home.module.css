@@ -126,6 +126,7 @@
       transparent 71%,
       var(--ink) 98%
     ),
+    var(--hero-foreground, none) center 26% / cover no-repeat,
     url('/summit.svg') center 26% / cover no-repeat;
 }
 
@@ -138,11 +139,11 @@
   letter-spacing: 0.06em;
 }
 
-.since svg {
+.since svg:not(:only-child) {
   fill: currentColor;
 }
 
-.since svg:last-child {
+.since svg + svg {
   transform: scaleX(-1);
 }
 
@@ -370,6 +371,7 @@
     margin-top: -8px;
     background:
       linear-gradient(var(--ink), transparent 17%, transparent 73%, var(--ink)),
+      var(--hero-foreground, none) center 25% / cover no-repeat,
       url('/summit.svg') center 25% / cover no-repeat;
   }
   .since,

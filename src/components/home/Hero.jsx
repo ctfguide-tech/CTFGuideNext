@@ -10,44 +10,6 @@ import {
 } from 'lucide-react';
 import styles from './Home.module.css';
 
-export function HomeHeader({ signedIn }) {
-  return (
-    <header className={styles.header}>
-      <nav aria-label="Main" className={styles.nav}>
-        <Link className={styles.brand} href="/" aria-label="CTFGuide home">
-          <Image
-            alt=""
-            width={27}
-            height={32}
-            src="/darkLogocrop.png"
-            unoptimized
-            priority
-          />
-          CTFGuide
-        </Link>
-        <div className={styles.links}>
-          <a href="#how-it-works">How it works</a>
-          <Link href="/education">For educators</Link>
-        </div>
-        <div className={styles.account}>
-          {signedIn ? (
-            <Link className={styles.outline} href="/dashboard">
-              Dashboard
-            </Link>
-          ) : (
-            <>
-              <Link href="/login">Log in</Link>
-              <Link className={styles.outline} href="/register">
-                Sign up
-              </Link>
-            </>
-          )}
-        </div>
-      </nav>
-    </header>
-  );
-}
-
 function Laurel() {
   return (
     <svg aria-hidden="true" viewBox="0 0 16 24" width="16" height="24">

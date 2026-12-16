@@ -1,8 +1,8 @@
 import Head from 'next/head';
-import Link from 'next/link';
 import { useContext } from 'react';
 import { Context } from '@/context';
-import { Hero, HomeHeader } from '@/components/home/Hero';
+import { Hero } from '@/components/home/Hero';
+import { HomeHeader, HomeFooter } from '@/components/home/HomeLayout';
 import { Community } from '@/components/home/Community';
 import { getHomeCommunity } from '@/utils/homeCommunity';
 import styles from '@/components/home/Home.module.css';
@@ -49,17 +49,7 @@ export default function Home({ community }) {
         <Hero signedIn={signedIn} />
         <Community {...community} signedIn={signedIn} />
       </main>
-      <footer className={styles.footer}>
-        <span suppressHydrationWarning>
-          © {new Date().getFullYear()} CTFGuide
-        </span>
-        <nav aria-label="Footer">
-          <Link href="/education">For educators</Link>
-          <Link href="/careers">Careers</Link>
-          <Link href="/privacy-policy">Privacy</Link>
-          <Link href="/terms-of-service">Terms</Link>
-        </nav>
-      </footer>
+      <HomeFooter />
     </div>
   );
 }

@@ -1,0 +1,266 @@
+.hero {
+  --hero-foreground: url('/study.svg');
+}
+
+.learner {
+  margin-top: 24px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.learner a {
+  color: var(--blue);
+  font-weight: 540;
+  white-space: nowrap;
+}
+
+.learner a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.section {
+  padding-block: clamp(54px, 6vw, 84px);
+  border-top: 1px solid var(--line);
+}
+
+.section h2 {
+  margin-bottom: 32px;
+  font-size: clamp(32px, 3vw, 42px);
+  font-weight: 620;
+  line-height: 1.15;
+  letter-spacing: -0.045em;
+}
+
+.demos {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 36% minmax(0, 1fr);
+  gap: 6%;
+}
+
+.tabs {
+  display: grid;
+}
+
+.tab {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  border-left: 2px solid var(--line);
+  padding: 15px 0 15px 20px;
+  text-align: left;
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+.tab svg,
+.plan svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  stroke-width: 1.7;
+}
+
+.tab strong {
+  display: block;
+  color: #f7f9ff;
+  font-size: 18px;
+  line-height: 1.4;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  margin-bottom: 4px;
+}
+
+.tab:hover,
+.tab[aria-selected='true'] {
+  border-color: var(--blue);
+  color: #c3ccdd;
+}
+
+.tab[aria-selected='true'] :is(svg, strong),
+.tab:hover svg,
+.plan svg {
+  color: var(--blue);
+}
+
+.demos video {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  border-radius: 12px;
+  background: #080b12;
+  outline: 1px solid var(--line);
+}
+
+.demos video:focus-visible,
+.estimate input:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 3px;
+}
+
+.pricing {
+  display: grid;
+  grid-template-columns: 1fr 1.1fr 1.12fr;
+  align-items: center;
+  gap: 4%;
+}
+
+.pricing h3 {
+  font-size: 20px;
+  line-height: 1.35;
+  font-weight: 610;
+  letter-spacing: -0.028em;
+}
+
+.plan + .plan {
+  border-left: 1px solid var(--line);
+  padding-left: 12%;
+}
+
+.rate {
+  margin: 16px 0 24px;
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.rate strong {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 42px;
+  line-height: 1.1;
+  letter-spacing: -0.045em;
+  color: #f7f9ff;
+  font-weight: 620;
+}
+
+.plan ul {
+  display: grid;
+  gap: 12px;
+  color: #c3ccdd;
+  font-size: 15px;
+}
+
+.plan li {
+  display: flex;
+  gap: 10px;
+}
+
+.estimate {
+  padding: clamp(20px, 2vw, 30px);
+  background: #121a2a;
+  border: 1px solid #2d3d58;
+  border-radius: 14px;
+  font-size: 14px;
+  color: #c3ccdd;
+}
+
+.estimate h3 {
+  color: #f7f9ff;
+  margin-bottom: 20px;
+}
+
+.estimate input {
+  display: block;
+  width: 100%;
+  margin-top: 7px;
+  border: 1px solid #3d4b64;
+  border-radius: 8px;
+  background: var(--ink);
+  color: #f7f9ff;
+  font-size: 16px;
+  padding: 10px 12px;
+}
+
+.total {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 16px 0;
+}
+
+.total output {
+  color: #f7f9ff;
+  font-size: 24px;
+  font-weight: 610;
+  letter-spacing: -0.035em;
+  overflow-wrap: anywhere;
+}
+
+.estimate a {
+  width: 100%;
+  min-height: 46px;
+  font-size: 15px;
+  font-weight: 570;
+}
+
+@media (max-width: 1080px) {
+  .demos {
+    grid-template-columns: 40% minmax(0, 1fr);
+    gap: 4%;
+  }
+  .pricing {
+    gap: 3%;
+  }
+  .plan + .plan {
+    padding-left: 8%;
+  }
+}
+
+@media (max-width: 860px) {
+  .hero::before {
+    margin-top: 12px;
+  }
+  .learner {
+    margin-top: 12px;
+  }
+  .demos {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+  }
+  .pricing {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 36px 20px;
+    align-items: start;
+  }
+  .estimate {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 540px) {
+  .section {
+    padding-block: 42px;
+  }
+  .section h2 {
+    margin-bottom: 24px;
+  }
+  .tab {
+    padding: 12px 0 12px 14px;
+    gap: 12px;
+    font-size: 14px;
+  }
+  .tab strong {
+    font-size: 17px;
+  }
+  .pricing {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+  }
+  .plan + .plan {
+    border: 0;
+    padding: 28px 0 0;
+    border-top: 1px solid var(--line);
+  }
+  .rate {
+    margin: 10px 0 18px;
+  }
+  .rate strong {
+    display: inline-block;
+    vertical-align: middle;
+    margin: 0 4px 0 0;
+    font-size: 32px;
+  }
+}
