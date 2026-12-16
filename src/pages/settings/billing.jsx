@@ -131,7 +131,7 @@ export default function Billing() {
             <h1 className="mb-3 text-3xl font-bold tracking-tight text-white">
               Billing
             </h1>
-            {role !== 'USER' && (
+            {role && role !== 'USER' && (
               <m.div
                 className="flex rounded-lg bg-gradient-to-br from-blue-600 to-purple-400 to-70%"
                 whileHover={{ scale: 1.02 }}

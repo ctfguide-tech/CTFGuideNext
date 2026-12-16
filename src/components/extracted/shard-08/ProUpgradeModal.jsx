@@ -3,11 +3,10 @@ import { Dialog } from '@headlessui/react';
 import { CheckIcon } from '@heroicons/react/20/solid';
 
 const INCLUDED_FEATURES = [
-  'Priority machine access',
-  'Machines with GUI',
-  'Access to more operating systems',
-  'Longer machine times',
-  'CTFGuide Pro flair on your profile, comments, and created content',
+  'Up to 3 terminals at once',
+  'Longer terminal sessions',
+  'Custom profile banner',
+  'Pro badge and username color',
 ];
 
 export function ProUpgradeModal({ open, onClose }) {
@@ -25,8 +24,8 @@ export function ProUpgradeModal({ open, onClose }) {
               <div className="lg:col-span-2">
                 <h3 className="text-2xl font-bold tracking-tight">Monthly Subscription</h3>
                 <p className="mt-4 text-base leading-7 text-neutral-200">
-                  Enjoy our core features for free and upgrade to get perks like priority
-                  access to terminals, custom container images, customization perks, and more!
+                  Personalize your profile and switch between challenges without closing
+                  your other terminals.
                 </p>
 
                 <div className="mt-8 flex items-center gap-x-4">

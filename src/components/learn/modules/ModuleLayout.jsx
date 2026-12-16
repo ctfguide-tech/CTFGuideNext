@@ -7,6 +7,7 @@ import { fetchJson } from '@/utils/request';
 import { safeJsonParse } from '@/utils/formatters';
 import { useRouter } from 'next/router';
 import UpNext from './UpNext';
+import { ProBenefitLink } from '@/components/nav/UpgradeProLink';
 
 function parseModuleContent(content) {
   if (Array.isArray(content)) return content;
@@ -259,7 +260,12 @@ const ModuleLayout = () => {
   return (
     <div className="mt-2">
       <UpNext nextLesson={findNextLesson(modules)} />
-      <h2 className="text-3xl font-bold text-white mb-8 mt-10">Learning Modules</h2>
+      <div className="mb-8 mt-10 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+        <h2 className="text-3xl font-bold text-white">Learning Modules</h2>
+        {modules.length > 0 && (
+          <ProBenefitLink>Run lesson and challenge terminals together with Pro</ProBenefitLink>
+        )}
+      </div>
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {[...modules].reverse().map((module) => (
           <ModuleCard key={module.id} {...module} onCardClick={handleModuleClick} />

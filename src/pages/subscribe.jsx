@@ -77,9 +77,9 @@ export default function Subscribe() {
             CTFGuide Pro Monthly
           </h1>
           <h2 className="text-center text-lg ">
-            • Access to more powerful, virtualized Kubernetes containers
+            • Up to 3 terminals at once
           </h2>
-          <h2 className="text-center text-lg ">• Customized images</h2>
+          <h2 className="text-center text-lg ">• Custom profile banners</h2>
           <h2 className="text-center text-lg ">
             • Blue name colors on comments, profile page, etc
           </h2>

@@ -1,284 +1,241 @@
 import Head from 'next/head';
 import Link from 'next/link';
-import { useRef, useState } from 'react';
-import AuthFooter from '../components/auth/AuthFooter';
-import { ToastContainer, toast } from 'react-toastify';
-import { OnboardingFlow } from '@/components/onboarding/OnboardingFlow';
-import 'react-toastify/dist/ReactToastify.css';
-import { GoogleLogin } from '@react-oauth/google';
+import { useState } from 'react';
 import { jwtDecode } from 'jwt-decode';
-import request, { fetchJson } from '../utils/request';
-import {
-  RegisterCodeField,
-  RegisterEmailFields,
-} from '@/components/extracted/shard-02/RegisterFormFields';
+import { OnboardingFlow } from '@/components/onboarding/OnboardingFlow';
+import { AuthField, AuthForm, AuthLayout } from '@/components/auth/AuthLayout';
+import { fetchJson } from '@/utils/request';
 
-async function emailExists(emailData) {
-  try {
-    const result = await fetchJson(
-      `${process.env.NEXT_PUBLIC_API_URL}/account/check-email`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: emailData }),
-      }
-    );
-    if (!result.ok) return false;
-    return Boolean(result.data?.success);
-  } catch (error) {
-    console.error('Error checking email:', error);
-    return false;
-  }
+function post(path, body) {
+  return fetchJson(process.env.NEXT_PUBLIC_API_URL + path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
 }
 
-function Register() {
-  const [userHasEdited, setUserHasEdited] = useState(false);
-  const [password, setPassword] = useState('');
+export default function Register() {
   const [email, setEmail] = useState('');
-  const [cpassword, setCPassword] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
-  const [showOnboarding, setShowOnboarding] = useState(false);
-  const [accountType, setAccountType] = useState('EMAIL');
-  const [googleCredential, setGoogleCredential] = useState('');
-  const [showEnterCode, setShowEnterCode] = useState(false);
+  const [password, setPassword] = useState('');
+  const [confirmation, setConfirmation] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [onboarding, setOnboarding] = useState(null);
+  const [verifying, setVerifying] = useState(false);
   const [code, setCode] = useState('');
-  const submittingRef = useRef(false);
 
-  async function registerUser(e) {
-    e.preventDefault();
-    if (submittingRef.current || isLoading) return;
-    setAccountType('EMAIL');
+  function update(setValue) {
+    return (event) => {
+      setValue(event.target.value);
+      setError('');
+    };
+  }
 
-    if (email === '' || password === '' || cpassword === '') {
-      toast.error('Please fill in all fields.');
+  async function beginRegistration(credential) {
+    if (busy) return;
+    if (!credential && password !== confirmation) {
+      setError('Passwords do not match. Please try again.');
       return;
     }
-    if (password.length < 8) {
-      toast.error('Password must be at least 8 characters long.');
-      return;
-    }
-    if (password !== cpassword) {
-      toast.error('Passwords do not match.');
-      return;
-    }
-
-    submittingRef.current = true;
-    setIsLoading(true);
+    setBusy(true);
+    setError('');
     try {
-      const exists = await emailExists(email);
-      if (!exists) {
-        toast.error('Email already exists.');
+      const address = credential ? jwtDecode(credential).email : email.trim();
+      const check = await post('/account/check-email', { email: address });
+      if (check.status === 409) {
+        setError('This email already has an account. Sign in instead.');
         return;
       }
-
-      const url = `${process.env.NEXT_PUBLIC_API_URL}/email/send`;
-      const response = await request(url, 'POST', { email });
-      if (response?.success) {
-        toast.success(`Email was sent to ${email}`);
-        setShowEnterCode(true);
-      } else {
-        toast.error('Email failed to send try again later');
+      if (!check.ok || !check.data?.success) {
+        setError('Could not check your email. Please try again later.');
+        return;
       }
+      if (credential) {
+        setOnboarding({
+          email: address,
+          accountType: 'GOOGLE',
+          googleCredential: credential,
+          password: '',
+        });
+        return;
+      }
+      const sent = await post('/email/send', { email: address });
+      if (sent.ok && sent.data?.success) {
+        setEmail(address);
+        setVerifying(true);
+      } else {
+        setError(
+          'We couldn’t send a code. Check your email address and try again.',
+        );
+      }
+    } catch {
+      setError('Could not start registration. Please try again.');
     } finally {
-      submittingRef.current = false;
-      setIsLoading(false);
+      setBusy(false);
     }
   }
 
-  async function verifyCode(e) {
-    e.preventDefault();
-    if (submittingRef.current || isLoading) return;
-    if (!code) {
-      toast.error('Please enter a code');
-      return;
-    }
-
-    submittingRef.current = true;
-    setIsLoading(true);
+  async function verifyCode() {
+    if (busy) return;
+    setBusy(true);
+    setError('');
     try {
-      const url = `${process.env.NEXT_PUBLIC_API_URL}/email/verify`;
-      const response = await request(url, 'POST', { email, code });
-      if (response?.success) {
-        setShowOnboarding(true);
+      const result = await post('/email/verify', { email, code });
+      if (result.ok && result.data?.success) {
+        setOnboarding({ email, password, accountType: 'EMAIL' });
       } else {
-        toast.error(response?.message || 'Verification failed');
+        setError(
+          result.data?.message ||
+            'Could not verify your code. Please try again.',
+        );
       }
+    } catch {
+      setError(
+        'Could not verify your email. Check your connection and try again.',
+      );
     } finally {
-      submittingRef.current = false;
-      setIsLoading(false);
+      setBusy(false);
     }
   }
 
-  async function handleSuccess(data) {
-    setAccountType('GOOGLE');
-    const { credential } = data;
-    setGoogleCredential(credential);
-    const decode = jwtDecode(credential);
-    setEmail(decode.email);
-    const exists = await emailExists(decode.email);
-    if (!exists) {
-      toast.error('Email already exists.');
-      return;
-    }
-    setPassword('');
-    setShowOnboarding(true);
-  }
-
-  function handleError() {
-    toast.error('Account failed to create.');
-  }
-
-  if (showOnboarding) {
+  if (onboarding) {
     return (
       <>
         <Head>
-          <title>Get Started - CTFGuide</title>
-          <meta
-            name="description"
-            content="Cybersecurity made easy for everyone"
-          />
+          <title>Get started | CTFGuide</title>
         </Head>
-        <main className="h-flex h-screen items-center justify-center">
-          <OnboardingFlow
-            email={email}
-            password={password}
-            accountType={accountType}
-            googleCredential={googleCredential}
-          />
+        <main className="min-h-screen">
+          <OnboardingFlow {...onboarding} />
         </main>
       </>
     );
   }
 
   return (
-    <>
-      <Head>
-        <title>Sign Up - CTFGuide</title>
-      </Head>
-
-      <div
-        style={{
-          backgroundPosition: 'center',
-          backgroundRepeat: 'repeat',
-          width: '100%',
-          height: '100%',
+    <AuthLayout
+      title={verifying ? 'Verify email' : 'Sign up'}
+      heading={verifying ? 'Check your inbox' : 'Create your account'}
+      intro={
+        verifying ? (
+          <>
+            Enter the six-digit code sent to <strong>{email}</strong>. It
+            expires in 15 minutes.
+          </>
+        ) : (
+          <>
+            Already have an account? <Link href="/login">Sign in</Link>
+          </>
+        )
+      }
+      busy={busy}
+      google={
+        !verifying && {
+          onSuccess: ({ credential }) => beginRegistration(credential),
+          onError: () =>
+            setError('Could not sign up with Google. Please try again.'),
+        }
+      }
+    >
+      <AuthForm
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (verifying) verifyCode();
+          else beginRegistration();
         }}
+        error={error}
+        busy={busy}
+        submit={verifying ? 'Verify email' : 'Create account'}
+        pending={verifying ? 'Verifying…' : 'Checking email…'}
       >
-        <div
-          style={{ fontFamily: 'Poppins, sans-serif' }}
-          className="flex min-h-full flex-col justify-center py-12 sm:px-6 lg:px-8 animate__animated animate__fadeIn"
-        >
-          <form onSubmit={showEnterCode ? verifyCode : registerUser}>
-            <div className="sm:mx-auto sm:w-full sm:max-w-md" />
-
-            <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
-              <div>
-                <div className="pb-10 pt-4 px-4 shadow sm:px-10 border-t-4 border-blue-600 bg-neutral-800">
-                  <div className="space-y-6">
-                    <div
-                      id="error"
-                      className="text-white hidden rounded bg-red-500 px-4 py-1"
-                    >
-                      <h1 className="text-center text-white" id="errorMessage">
-                        Something went wrong.
-                      </h1>
-                    </div>
-                    <div>
-                      <div className="flex items-center">
-                        <h1 className="text-white text-xl">Get started on</h1>
-                        <Link href="/" className="flex items-center ml-1">
-                          <img
-                            className="z-10 h-10 w-10"
-                            src="/darkLogo.png"
-                            alt="CTFGuide"
-                          />
-                          <span className="text-xl text-white font-semibold">
-                            CTFGuide
-                          </span>
-                        </Link>
-                      </div>
-                      <p className="text-sm text-gray-600">
-                        <Link
-                          href="/login"
-                          className="font-semibold text-blue-600 hover:text-blue-700"
-                        >
-                          Already have an account?
-                        </Link>
-                      </p>
-                      {showEnterCode ? (
-                        <RegisterCodeField code={code} onCodeChange={setCode} />
-                      ) : (
-                        <RegisterEmailFields
-                          email={email}
-                          password={password}
-                          cpassword={cpassword}
-                          userHasEdited={userHasEdited}
-                          onEmailChange={setEmail}
-                          onPasswordChange={(val) => {
-                            setPassword(val);
-                            if (!userHasEdited) setUserHasEdited(true);
-                          }}
-                          onCPasswordChange={setCPassword}
-                        />
-                      )}
-                    </div>
-
-                    <div className="mt-4">
-                      <button
-                        type="submit"
-                        disabled={isLoading}
-                        className="flex w-full justify-center rounded-sm border border-transparent bg-blue-700 hover:bg-blue-700/90 py-2 px-4 text-sm font-medium text-white shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:opacity-60"
-                      >
-                        {isLoading ? (
-                          <i className="fas fa-spinner text-md fa-spin" aria-hidden="true" />
-                        ) : (
-                          <span className="text-md">
-                            {showEnterCode ? 'Verify Code' : 'Create an account'}
-                          </span>
-                        )}
-                      </button>
-                    </div>
-                  </div>
-
-                  {!showEnterCode && (
-                    <div className="mt-6">
-                      <div className="mt-6 gap-3">
-                        <div>
-                          <GoogleLogin
-                            clientId={process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID}
-                            onSuccess={handleSuccess}
-                            onFailure={handleError}
-                            text="signup_with"
-                            theme="filled_black"
-                            width="370"
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                <AuthFooter />
-              </div>
-            </div>
-          </form>
-        </div>
-      </div>
-
-      <ToastContainer
-        position="bottom-right"
-        autoClose={5000}
-        hideProgressBar={false}
-        newestOnTop={false}
-        closeOnClick
-        rtl={false}
-        pauseOnFocusLoss
-        draggable
-        pauseOnHover
-        theme="dark"
-      />
-    </>
+        {verifying ? (
+          <AuthField
+            key="code"
+            label="Verification code"
+            id="code"
+            name="code"
+            type="text"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            autoFocus
+            pattern="[0-9]{6}"
+            placeholder="6-digit code"
+            maxLength={6}
+            value={code}
+            onChange={update(setCode)}
+            action={
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  setVerifying(false);
+                  setCode('');
+                  setError('');
+                }}
+              >
+                Change email
+              </button>
+            }
+          />
+        ) : (
+          <>
+            <AuthField
+              label="Email address"
+              id="email-address"
+              name="email"
+              type="email"
+              autoComplete="email"
+              placeholder="you@example.com"
+              value={email}
+              onChange={update(setEmail)}
+              readOnly={busy}
+            />
+            <AuthField
+              label="Password"
+              id="password"
+              name="password"
+              type="password"
+              autoComplete="new-password"
+              placeholder="At least 8 characters"
+              value={password}
+              minLength={8}
+              onChange={update(setPassword)}
+              readOnly={busy}
+            />
+            <AuthField
+              label="Confirm password"
+              id="cpassword"
+              name="cpassword"
+              type="password"
+              autoComplete="new-password"
+              placeholder="Re-enter your password"
+              value={confirmation}
+              onChange={update(setConfirmation)}
+              readOnly={busy}
+            />
+          </>
+        )}
+      </AuthForm>
+      {!verifying && (
+        <p className="mt-5 text-center text-xs leading-5 text-slate-400">
+          By continuing, you agree to our{' '}
+          <Link
+            href="/terms-of-service"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Terms
+          </Link>{' '}
+          and{' '}
+          <Link
+            href="/privacy-policy"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Privacy Policy
+          </Link>
+          .
+        </p>
+      )}
+    </AuthLayout>
   );
 }
-
-export default Register;

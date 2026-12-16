@@ -4,7 +4,7 @@ import { ToastContainer, toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/router';
-import AuthFooter from '@/components/auth/AuthFooter';
+import { Footer } from '@/components/Footer';
 import { fetchJson } from '@/utils/request';
 import {
   RecoveryEmailFields,
@@ -209,7 +209,7 @@ export default function Forgot() {
               </div>
             </div>
           </div>
-          <AuthFooter />
+          <Footer />
         </div>
       </div>
 

@@ -16,12 +16,12 @@ export function Logo(props) {
           <path d="M15.6 28.5c5.5-1 11-1 16 0l.8 3.3c-6-1-11.4-1-17.6 0z" fill="#f97316" />
         </svg>
       </span>
-      <h1
+      <span
         className="my-auto text-xl font-semibold text-white"
-        style={{ fontFamily: 'Poppins, sans-serif' }}
+        style={{ fontFamily: "var(--font-poppins), sans-serif" }}
       >
         CTFGuide
-      </h1>
+      </span>
     </div>
   );
 }

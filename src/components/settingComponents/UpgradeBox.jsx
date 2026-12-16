@@ -9,10 +9,10 @@ const subscriptionTypes = ['PRO_MONTHLY', 'PRO_YEARLY'];
 
 const PRO_FEATURES = [
   'Access to challenge catalog',
-  'Increased terminal time',
+  'Up to 3 terminals at once',
+  'Longer terminal sessions',
   'No ads',
   'Custom banner images',
-  'Larger file uploads',
   'PRO badge & Colored username',
   'Access to upcoming beta features',
 ];
@@ -89,7 +89,7 @@ export default function UpgradeBox() {
         ))}
       </ul>
       <div className="px-8 pb-8 pt-4">
-        {role !== 'PRO' ? (
+        {role === 'USER' ? (
           <m.button
             type="button"
             onClick={() => redirectToCheckout(0)}
@@ -103,11 +103,11 @@ export default function UpgradeBox() {
           >
             {loading !== -1 ? 'Redirecting...' : 'Subscribe'}
           </m.button>
-        ) : (
+        ) : role === 'PRO' ? (
           <div className="text-md flex w-full justify-center rounded-lg bg-blue-600 py-2 text-center font-medium text-white">
-            Thank You for Subscribing!
+            Current plan
           </div>
-        )}
+        ) : null}
       </div>
     </div>
   );

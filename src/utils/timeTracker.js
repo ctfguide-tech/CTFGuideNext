@@ -8,21 +8,6 @@ class TimeTracker {
     this.syncInterval = null;
   }
 
-  async getWeeklyProgress() {
-    try {
-      const response = await request(
-        `${process.env.NEXT_PUBLIC_API_URL}/account/weeklyTimeProgress`,
-        'GET'
-      );
-      
-      console.log('Weekly progress response:', response);
-      return response;
-    } catch (error) {
-      console.error('Failed to get weekly progress:', error);
-      return null;
-    }
-  }
-
   startTracking() {
     if (this.isTracking) return;
     

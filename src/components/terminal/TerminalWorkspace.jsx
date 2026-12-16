@@ -3,6 +3,7 @@ import dynamic from 'next/dynamic';
 import { Dialog } from '@headlessui/react';
 import { Plus, TerminalSquare, TriangleAlert, X } from 'lucide-react';
 import { findSession, sessionTitle } from '@/utils/terminal-api';
+import { ProBenefitLink } from '@/components/nav/UpgradeProLink';
 import { useTerminalWorkspace } from './useTerminalWorkspace';
 
 const TerminalViewport = dynamic(() => import('./TerminalViewport'), { ssr: false });
@@ -39,6 +40,11 @@ function ConfirmTerminalAction({ action, sessions, target, onConfirm, onCancel }
             {!replacing && `${labelFor(choices[0], sessions)} will be ${restarting ? 'recreated' : 'stopped'}. `}
             All files and running processes in that terminal will be lost.
           </Dialog.Description>
+          {replacing && choices.length === 1 && (
+            <ProBenefitLink className="mt-2">
+              Keep up to 3 terminals open with Pro
+            </ProBenefitLink>
+          )}
           {choices.length > 1 && (
             <fieldset className="mt-4 grid gap-2">
               <legend className="sr-only">Select a terminal to stop</legend>

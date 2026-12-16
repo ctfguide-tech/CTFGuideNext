@@ -1,4 +1,5 @@
 import Head from 'next/head';
+import { Footer } from '@/components/Footer';
 import { useEffect, useRef } from 'react';
 
 export default function Forgot() {
@@ -120,7 +121,7 @@ export default function Forgot() {
           </div>
         </div>
 
-        <div className="mt-40">&copy; CTFGuide Corporation 2024</div>
+        <Footer />
       </div>
     </>
   );

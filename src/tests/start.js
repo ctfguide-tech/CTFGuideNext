@@ -111,20 +111,17 @@ async function home_page() {
     const browser = await puppeteer.launch();
     const page = await browser.newPage();
     await page.goto('http://localhost:3000');
-    // check if page has the word Copyright
-    const content = await page.content();
-
-    console.log(content)
-    if (content.includes("Copyright")) {
+    const copyright = await page.$eval('footer', (el) => el.textContent.trim());
+    await browser.close();
+    if (copyright === `© ${new Date().getFullYear()} CTFGuide`) {
         console.log("\x1b[32m✔️ Home Page | index.jsx | Passed\x1b[0m");
         testsRun++;
         return true;
     } else {
         console.log("\x1b[31m❌ Home Page | index.jsx | Failed\x1b[0m");
-        console.log("         \\__ Page does not contain the word 'Copyright'");
+        console.log("         \\__ Unexpected copyright in footer");
         return false;
     }
-    await browser.close();
 
 } catch(err) {
     console.error(err);

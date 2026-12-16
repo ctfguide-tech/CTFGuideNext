@@ -1,125 +1,123 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import request from '@/utils/request';
-import timeTracker from '@/utils/timeTracker';
 
-const EXAMPLE_OBJECTIVES = [
-  { completed: false, description: 'Touch grass' },
-  { completed: true, description: 'Eat McDonalds' },
-];
+const api = process.env.NEXT_PUBLIC_API_URL;
 
-export function useDashboardData() {
-  const [likes, setLikes] = useState(null);
-  const [objectives, setObjectives] = useState(null);
-  const [activities, setActivities] = useState([]);
-  const [popular, setPopular] = useState(null);
-  const [loading, setLoading] = useState(false);
-  const [role, setRole] = useState('');
-  const [isOnboardingOpen, setIsOnboardingOpen] = useState(false);
-  const [completedTasks, setCompletedTasks] = useState(null);
-  const [timeProgress, setTimeProgress] = useState(null);
+function read(path, signal) {
+  return request(`${api}${path}`, 'GET', null, { signal });
+}
+
+function useSolveStreak() {
+  // undefined is the initial load. null is an error, distinct from a real zero.
+  const [streak, setStreak] = useState();
+  const [reload, setReload] = useState(0);
+  const retry = useCallback(() => {
+    setStreak(undefined);
+    setReload((count) => count + 1);
+  }, []);
 
   useEffect(() => {
-    let cancelled = false;
-    const controller = new AbortController();
-    const apiUrl = process.env.NEXT_PUBLIC_API_URL;
-    const reqOptions = { signal: controller.signal };
+    let controller;
+    let timer;
 
-    const objectivesTimer = setTimeout(() => {
-      if (!cancelled) {
-        setObjectives(EXAMPLE_OBJECTIVES);
-      }
-    }, 500);
+    async function refresh() {
+      controller?.abort();
+      controller = new AbortController();
+      const { signal } = controller;
+      const result = await read('/account/streak', signal);
+      if (signal.aborted) return;
+      const valid = ['current', 'best', 'todayCount', 'totalSolves'].every(
+        (key) => Number.isSafeInteger(result?.[key]) && result[key] >= 0
+      ) && typeof result?.solvedToday === 'boolean';
+      setStreak(valid ? result : null);
+    }
 
-    const loadInitialDashboard = async () => {
-      setLoading(true);
-      try {
-        const [recommendedRes, popularRes, accountRes, feedRes] = await Promise.all([
-          request(`${apiUrl}/challenges/dash/recommended`, 'GET', null, reqOptions),
-          request(`${apiUrl}/challenges/dash/popular`, 'GET', null, reqOptions),
-          request(`${apiUrl}/account`, 'GET', null, reqOptions),
-          request(`${apiUrl}/activityFeed/`, 'GET', null, reqOptions),
-        ]);
+    function scheduleReset() {
+      const now = new Date();
+      const midnight = now.setUTCHours(24, 0, 0, 0);
+      timer = window.setTimeout(() => {
+        setStreak(undefined);
+        refresh();
+        scheduleReset();
+      }, midnight - Date.now() + 500);
+    }
 
-        if (cancelled) return;
+    function onVisible() {
+      // Returning from a challenge in a second tab can change today's goal.
+      if (!document.hidden) refresh();
+    }
 
-        if (recommendedRes) {
-          setLikes(recommendedRes);
-        }
-        if (popularRes) {
-          setPopular(popularRes);
-        }
-        if (accountRes) {
-          setRole(accountRes.role || '');
-          setCompletedTasks({
-            profilePicture: accountRes.profileImage,
-            firstChallenge: accountRes.points > 0,
-          });
-          if (!accountRes.hasCompletedOnboarding) {
-            setIsOnboardingOpen(true);
-          }
-        }
-        if (Array.isArray(feedRes?.activityFeed)) {
-          setActivities(feedRes.activityFeed);
-        }
-      } catch (error) {
-        if (!cancelled) {
-          console.error('Failed to load dashboard data:', error);
-        }
-      } finally {
-        if (!cancelled) {
-          setLoading(false);
-        }
-      }
-    };
-
-    const checkTimeProgress = async () => {
-      const progress = await timeTracker.getWeeklyProgress();
-      if (!cancelled && progress) {
-        setTimeProgress(progress);
-      }
-    };
-
-    loadInitialDashboard();
-    checkTimeProgress();
-
-    const feedInterval = setInterval(async () => {
-      try {
-        const res = await request(`${apiUrl}/activityFeed/`, 'GET', null, reqOptions);
-        if (!cancelled && Array.isArray(res?.activityFeed) && res.activityFeed.length > 0) {
-          setActivities(res.activityFeed);
-        }
-      } catch (error) {
-        if (!cancelled) {
-          console.error('Error fetching feed data:', error);
-        }
-      }
-    }, 5000);
-
-    const timeInterval = setInterval(checkTimeProgress, 300000);
-
+    refresh();
+    scheduleReset();
+    document.addEventListener('visibilitychange', onVisible);
     return () => {
-      cancelled = true;
+      clearTimeout(timer);
+      controller?.abort();
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [reload]);
+
+  return { streak, retry };
+}
+
+export function useDashboardData() {
+  const [recommended, setRecommended] = useState();
+  const [popular, setPopular] = useState();
+  const [account, setAccount] = useState();
+  const [activities, setActivities] = useState();
+  const [isOnboardingOpen, setIsOnboardingOpen] = useState(false);
+  const { streak, retry } = useSolveStreak();
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+
+    async function loadChallenges(path, update) {
+      const items = await read('/challenges/dash/' + path, signal);
+      if (!signal.aborted) update(Array.isArray(items) ? items : []);
+    }
+
+    async function loadAccount() {
+      const user = await read('/account', signal);
+      if (signal.aborted) return;
+      setAccount(user?.username ? user : null);
+      if (user?.username && user.hasCompletedOnboarding === false) {
+        setIsOnboardingOpen(true);
+      }
+    }
+
+    async function refreshFeed() {
+      if (document.hidden) return;
+      const data = await read('/activityFeed/', signal);
+      if (signal.aborted) return;
+      if (Array.isArray(data?.activityFeed)) {
+        setActivities(data.activityFeed.slice().reverse());
+      } else {
+        setActivities((last) => last ?? null);
+      }
+    }
+
+    loadChallenges('recommended', setRecommended);
+    loadChallenges('popular', setPopular);
+    loadAccount();
+    refreshFeed();
+    const interval = setInterval(refreshFeed, 30000);
+    document.addEventListener('visibilitychange', refreshFeed);
+    return () => {
       controller.abort();
-      clearTimeout(objectivesTimer);
-      clearInterval(feedInterval);
-      clearInterval(timeInterval);
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', refreshFeed);
     };
   }, []);
 
-  const completeOnboarding = () => {
-    setIsOnboardingOpen(false);
-  };
-
   return {
-    likes,
-    objectives,
-    activities,
+    recommended,
     popular,
-    loading,
-    role,
+    account,
+    activities,
     isOnboardingOpen,
-    completeOnboarding,
-    completedTasks,
-    timeProgress,
+    completeOnboarding: () => setIsOnboardingOpen(false),
+    streak,
+    retry,
   };
 }

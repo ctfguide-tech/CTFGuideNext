@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { useRouter } from 'next/router';
-import AuthFooter from '@/components/auth/AuthFooter';
+import { Footer } from '@/components/Footer';
 import { ToastContainer, toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import { fetchJson, setAuthSession } from '@/utils/request';
@@ -316,7 +316,7 @@ export function DataAsk(props) {
             </div>
           </div>
 
-          <AuthFooter />
+          <Footer />
         </div>
       </div>
 
