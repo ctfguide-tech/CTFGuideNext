@@ -38,6 +38,7 @@ async function mockSettings(page) {
     if (method === 'GET') {
       if (pathname === '/api/auth/session') return json({ token: 'test-only' });
       if (pathname.endsWith('/account')) return json(account);
+      if (pathname.endsWith('/account/passkeys')) return json({ passkeys: [], verification: 'recent' });
       if (pathname.endsWith('/account/preferences')) return json(preferences);
       if (pathname.endsWith('/account/notifications')) return json([]);
       if (pathname.endsWith('/users/learner/pfp')) return json(account.profileImage);

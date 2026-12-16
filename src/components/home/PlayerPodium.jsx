@@ -1,4 +1,5 @@
 import Image from 'next/image';
+import Link from 'next/link';
 import { Crown, Trophy } from 'lucide-react';
 import { useState } from 'react';
 import styles from './PlayerPodium.module.css';
@@ -96,13 +97,13 @@ function Pedestal({ rank }) {
   );
 }
 
-export function PlayerPodium({ leaders }) {
+export function PlayerPodium({ leaders, profiles = false, period = 'All time' }) {
   return (
     <div className={styles.board}>
       <div className={styles.heading}>
         <Trophy size={19} aria-hidden="true" />
         <h3>Top players</h3>
-        <span>All time</span>
+        <span>{period}</span>
       </div>
       <ol className={styles.podium} aria-label="Top players by points">
         {leaders.map(({ rank, username, points, profileImage }) => (
@@ -116,9 +117,13 @@ export function PlayerPodium({ leaders }) {
               username={username}
               profileImage={profileImage}
             />
-            <span className={styles.name} title={username}>
-              {username}
-            </span>
+            {profiles ? (
+              <Link className={styles.name} href={`/users/${encodeURIComponent(username)}`} title={username}>
+                {username}
+              </Link>
+            ) : (
+              <span className={styles.name} title={username}>{username}</span>
+            )}
             <span className={styles.points}>
               {points.toLocaleString('en-US')} pts
             </span>

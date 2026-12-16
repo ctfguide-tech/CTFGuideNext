@@ -175,6 +175,9 @@ export default function Billing() {
           <UpgradeBox key={username} {...access} lesson={lesson} />
         </div>
       )}
+      <Link href="/report?type=billing" className="mt-5 inline-flex items-center gap-1 text-sm text-blue-300 hover:underline">
+        Get billing support <ArrowUpRight size={15} aria-hidden />
+      </Link>
       {confirming && <SubscribeDialog premium={premium} lesson={lesson} />}
     </SettingsLayout>
   );

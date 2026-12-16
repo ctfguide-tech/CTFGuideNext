@@ -1,19 +1,34 @@
 import Head from 'next/head';
+import { useContext } from 'react';
+import { Context } from '@/context';
 import { StandardNav } from '@/components/StandardNav';
-import Report from '../components/dashboard/Report';
+import { Footer } from '@/components/Footer';
+import ReportForm from '@/components/dashboard/Report';
+import s from '@/components/dashboard/Report.module.css';
 
-export default function ComingSoon() {
+export default function Support() {
+  const { username, loadingAccount } = useContext(Context);
   return (
-    <>
-      <Head>
-        <title>Report a bug</title>
-        <style>
-          @import
-          url('https://fonts.googleapis.com/css2?family=Poppins&display=swap');
-        </style>
-      </Head>
+    <div className={s.page}>
+      <Head><title>Help &amp; support | CTFGuide</title></Head>
       <StandardNav />
-      <Report />
-    </>
+      <main className={s.main}>
+        <header className={s.header}>
+          <h1>Help &amp; support</h1>
+          <p>Ask a question, report an issue or suggest an improvement.</p>
+        </header>
+        {username ? (
+          <ReportForm key={username} />
+        ) : loadingAccount ? (
+          <p role="status">Loading your account…</p>
+        ) : (
+          <p role="alert">
+            We couldn’t load your account. <button type="button" onClick={() => location.reload()}>Try again</button>
+            {' '}or email <a href="mailto:support@ctfguide.com">support@ctfguide.com</a>.
+          </p>
+        )}
+      </main>
+      <Footer />
+    </div>
   );
 }

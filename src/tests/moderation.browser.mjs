@@ -9,7 +9,7 @@ const generatedAt = '2026-12-13T23:45:00.000Z';
 const nav = 'nav[aria-label="Moderation"]';
 const pending = { id: 'example', title: 'Hidden message', creator: 'learner', createdAt: generatedAt };
 const report = {
-  id: 'example-report', type: 'BUG', createdAt: generatedAt, desc: 'Missing diagram',
+  id: 14, type: 'BUG', status: 'PENDING', createdAt: generatedAt, desc: 'Missing diagram',
   metadata: JSON.stringify({ severity: 'high', url: 'https://example.invalid/diagram' }),
 };
 
@@ -79,11 +79,14 @@ async function openModeration(t, viewport, role = 'ADMIN') {
   await page.setViewport(viewport);
   await browser.setCookie({ name: 'idToken', value: 'test-only', url: base.origin, httpOnly: true });
   const state = { reads: [], writes: [], fail: false, emptyOverview: false, emptyQueues: false };
+  const support = {
+    id: 15, type: 'BILLING', status: 'PENDING', subject: 'Missing receipt', createdAt: generatedAt,
+  };
   const headers = {
     'Access-Control-Allow-Origin': base.origin,
     'Access-Control-Allow-Credentials': 'true',
     'Access-Control-Allow-Headers': 'authorization, content-type',
-    'Access-Control-Allow-Methods': 'GET, OPTIONS',
+    'Access-Control-Allow-Methods': 'GET, PATCH, OPTIONS',
   };
   await page.setRequestInterception(true);
   page.on('request', async (req) => {
@@ -92,6 +95,18 @@ async function openModeration(t, viewport, role = 'ADMIN') {
       status, headers, contentType: 'application/json', body: JSON.stringify(data),
     });
     if (req.method() === 'OPTIONS') return req.respond({ status: 204, headers });
+    if (pathname.endsWith('/reports/15') && req.method() === 'PATCH') {
+      if (req.headers().authorization !== 'Bearer test-only') return json({}, 401);
+      const body = JSON.parse(await req.fetchPostData());
+      state.writes.push({ pathname, body });
+      if (state.conflict) {
+        support.status = 'IN_REVIEW';
+        return json({}, 409);
+      }
+      if (body.previousStatus !== support.status) return json({}, 409);
+      support.status = body.status;
+      return json({ success: true, status: support.status });
+    }
     if (req.method() !== 'GET') {
       state.writes.push(pathname);
       return req.abort();
@@ -99,7 +114,7 @@ async function openModeration(t, viewport, role = 'ADMIN') {
     if (pathname === '/api/auth/session') return json({ token: 'test-only' });
     if (pathname.endsWith('/account')) return json({ username: 'reviewer', role });
     if (pathname.endsWith('/account/notifications')) return json([]);
-    if (/\/(admin\/overview|reports|pending|challenges\/example|api\/v1\/sessions\/infrastructure)$/.test(pathname)) {
+    if (/\/(admin\/overview|reports(?:\/1[45])?|pending|challenges\/example|api\/v1\/sessions\/infrastructure)$/.test(pathname)) {
       state.reads.push(pathname);
       if (req.headers().authorization !== 'Bearer test-only') return json({}, 401);
       if (pathname.endsWith('/infrastructure')) {
@@ -107,7 +122,12 @@ async function openModeration(t, viewport, role = 'ADMIN') {
         if (state.infra === 'error') return json({}, 503);
         return json(infrastructure(state.infra));
       }
-      if (pathname.endsWith('/reports')) return json(state.emptyQueues ? [] : [report]);
+      if (pathname.endsWith('/reports')) return json(state.emptyQueues ? [] : [report, support]);
+      if (pathname.endsWith('/reports/14')) return json(report);
+      if (pathname.endsWith('/reports/15')) return json({
+        ...support, user: { username: 'requester', email: 'requester@example.invalid' },
+        desc: 'I need a receipt for my records.',
+      });
       if (pathname.endsWith('/pending')) return json(state.emptyQueues ? [] : [pending]);
       if (pathname.endsWith('/challenges/example')) return json({ body: { ...pending, basePoints: 200 } });
       if (state.fail) return json({ error: 'Unavailable' }, 503);
@@ -191,6 +211,44 @@ for (const viewport of [{ width: 360, height: 800 }, { width: 1440, height: 900 
     assert.equal(await page.$('main [role="alert"]'), null);
     assert.ok(samples() >= 5);
     assert.deepEqual(state.writes, []);
+  });
+
+  test(`support messages stay behind an admin detail request and status changes recover from conflicts at ${viewport.width}px`, async (t) => {
+    const { page, state } = await openModeration(t, viewport);
+    const queue = '/moderation?tab=queue';
+    await page.locator(nav + ' a[href="' + queue + '"]').click();
+    await page.waitForSelector('main button::-p-text(Missing receipt)');
+    const categories = 'select[aria-label="Filter by category"]';
+    await page.select(categories, 'BILLING');
+    await checkLayout(page, queue);
+    assert.equal(await page.$('main button::-p-text(Missing diagram)'), null);
+    assert.equal(state.reads.some(path => path.endsWith('/reports/15')), false);
+    assert.doesNotMatch(await page.$eval('main', main => main.innerText), /requester@example.invalid|for my records/);
+    await page.locator('main button::-p-text(Missing receipt)').click();
+    await page.waitForSelector('[role="dialog"] a[href^="mailto:requester@example.invalid"]');
+    assert.match(await page.$eval('[role="dialog"]', el => el.innerText), /I need a receipt for my records/);
+    assert.ok(await page.$eval('[role="dialog"]', el => el.scrollWidth <= innerWidth));
+    assert.equal(await page.$eval('[role="dialog"] button[type="submit"]', el => el.disabled), true);
+    state.conflict = true;
+    await page.select('#request-status', 'RESOLVED');
+    await page.locator('[role="dialog"] button[type="submit"]').click();
+    await page.waitForSelector('[role="dialog"] [role="alert"]');
+    assert.equal(await page.$('[role="dialog"] a[href^="mailto:"]'), null);
+    state.conflict = false;
+    await page.locator('[role="dialog"] button::-p-text(Reload request)').click();
+    await page.waitForSelector('#request-status');
+    assert.equal(await page.$eval('#request-status', el => el.value), 'IN_REVIEW');
+    await page.select('#request-status', 'RESOLVED');
+    await page.locator('[role="dialog"] button[type="submit"]').click();
+    await page.waitForFunction(() => !document.querySelector('[role="dialog"]'));
+    assert.equal(await page.$('main button::-p-text(Missing receipt)'), null);
+    assert.deepEqual(state.writes.map(write => write.body), [
+      { previousStatus: 'PENDING', status: 'RESOLVED' },
+      { previousStatus: 'IN_REVIEW', status: 'RESOLVED' },
+    ]);
+    await page.select('select[aria-label="Filter by status"]', 'RESOLVED');
+    await page.waitForSelector('main button::-p-text(Missing receipt)');
+    await checkLayout(page, queue);
   });
 
   test(`moderation overview, queue and actions at ${viewport.width}px`, async (t) => {

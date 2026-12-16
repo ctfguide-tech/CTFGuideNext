@@ -204,8 +204,12 @@ export default function Forgot() {
                   href="/login"
                   className="text-center text-sm mx-auto text-blue-500 mt-10 hover:text-blue-400"
                 >
-                  Return to login?
+                  Back to sign in
                 </Link>
+                <p className="mt-4 text-sm text-neutral-300">
+                  Still locked out?{' '}
+                  <a className="text-blue-300 hover:underline" href="mailto:support@ctfguide.com?subject=Account%20access">Email account support</a>
+                </p>
               </div>
             </div>
           </div>

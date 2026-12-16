@@ -179,7 +179,7 @@
 }
 
 .submit,
-.googleButton {
+.option {
   font-size: 15px;
   font-weight: 600;
   color: white;
@@ -239,7 +239,12 @@
   background: #303541;
 }
 
-.googleButton {
+.options {
+  display: grid;
+  gap: 12px;
+}
+
+.option {
   width: 100%;
   gap: 10px;
   background: #1b1f28;
@@ -249,16 +254,16 @@
     border-color 150ms;
 }
 
-.googleButton:hover:enabled {
+.option:hover:enabled {
   background: #252b36;
   border-color: #586274;
 }
 
-.googleButton:active:enabled {
+.option:active:enabled {
   background: #151820;
 }
 
-.googleButton:disabled {
+.option:disabled {
   cursor: wait;
   opacity: 0.75;
 }

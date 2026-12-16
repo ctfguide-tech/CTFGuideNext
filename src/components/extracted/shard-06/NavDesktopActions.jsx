@@ -6,7 +6,7 @@ import { UpgradeProLink } from '@/components/nav/UpgradeProLink';
 import {
   CommandLineIcon,
   Cog6ToothIcon,
-  ShieldExclamationIcon,
+  LifebuoyIcon,
   UserCircleIcon,
   ArrowRightIcon,
   ShieldCheckIcon,
@@ -178,11 +178,11 @@ export function NavDesktopActions({
                 href="/report"
                 className="flex w-full px-4 py-3 text-neutral-50 hover:bg-neutral-700"
               >
-                <ShieldExclamationIcon
+                <LifebuoyIcon
                   className="mr-4 block h-6 w-6"
                   aria-hidden="true"
                 />
-                Report an Issue
+                Help &amp; support
               </Link>
 
               {role === 'ADMIN' && (

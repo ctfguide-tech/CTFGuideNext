@@ -6,6 +6,7 @@ import {
   ArrowRight,
   Eye,
   EyeOff,
+  Fingerprint,
   LoaderCircle,
   LockKeyhole,
   Mail,
@@ -14,7 +15,7 @@ import { Logo } from '@/components/Logo';
 import { Footer } from '@/components/Footer';
 import styles from './AuthLayout.module.css';
 
-export function AuthLayout({ title, heading, intro, children, google, busy }) {
+export function AuthLayout({ title, heading, intro, children, google, passkey, busy }) {
   return (
     <>
       <Head>
@@ -33,7 +34,7 @@ export function AuthLayout({ title, heading, intro, children, google, busy }) {
               <h1>{heading}</h1>
               <p className={styles.intro}>{intro}</p>
               {children}
-              {google && <GoogleOption {...google} busy={busy} />}
+              {google && <SignInOptions {...google} passkey={passkey} busy={busy} />}
             </div>
           </main>
           <Footer />
@@ -44,7 +45,7 @@ export function AuthLayout({ title, heading, intro, children, google, busy }) {
   );
 }
 
-function GoogleOption({ onSuccess, onError, busy }) {
+function SignInOptions({ onSuccess, onError, passkey, busy }) {
   const { clientId, scriptLoadedSuccessfully } = useGoogleOAuth();
   const [pending, setPending] = useState(false);
 
@@ -86,37 +87,58 @@ function GoogleOption({ onSuccess, onError, busy }) {
     },
   });
 
-  if (!clientId || !scriptLoadedSuccessfully) return null;
+  const showGoogle = clientId && scriptLoadedSuccessfully;
+  if (!showGoogle && !passkey) return null;
 
   return (
     <>
       <div className={styles.divider}>or</div>
-      <button
-        type="button"
-        data-google-button
-        className={styles.googleButton}
-        disabled={busy || pending}
-        aria-busy={pending}
-        onClick={() => {
-          setPending(true);
-          try {
-            openGoogle();
-          } catch {
-            fail();
-          }
-        }}
-      >
-        {pending ? (
-          <LoaderCircle
-            className={styles.spinner}
-            size={19}
-            aria-hidden="true"
-          />
-        ) : (
-          <GoogleMark />
+      <div className={styles.options}>
+        {showGoogle && (
+          <button
+            type="button"
+            data-google-button
+            className={styles.option}
+            disabled={busy || pending}
+            aria-busy={pending}
+            onClick={() => {
+              setPending(true);
+              try {
+                openGoogle();
+              } catch {
+                fail();
+              }
+            }}
+          >
+            {pending ? (
+              <LoaderCircle
+                className={styles.spinner}
+                size={19}
+                aria-hidden="true"
+              />
+            ) : (
+              <GoogleMark />
+            )}
+            Continue with Google
+          </button>
         )}
-        Continue with Google
-      </button>
+        {passkey && (
+          <button
+            type="button"
+            data-passkey-button
+            className={styles.option}
+            disabled={busy || pending}
+            aria-busy={passkey.pending}
+            onClick={passkey.onClick}
+          >
+            {passkey.pending
+              ? <LoaderCircle size={19} className={styles.spinner} aria-hidden />
+              : <Fingerprint size={20} aria-hidden />}
+            {passkey.pending ? 'Checking passkey…' : 'Sign in with a passkey'}
+          </button>
+        )}
+        {passkey?.error && <p role="alert" className={styles.error}>{passkey.error}</p>}
+      </div>
     </>
   );
 }
@@ -178,7 +200,7 @@ export function AuthField({ label, action, id, type, ...input }) {
   );
 }
 
-export function AuthForm({ onSubmit, error, busy, submit, pending, children }) {
+export function AuthForm({ onSubmit, error, busy, disabled, submit, pending, children }) {
   return (
     <form className={styles.form} onSubmit={onSubmit} aria-busy={busy}>
       {children}
@@ -187,7 +209,7 @@ export function AuthForm({ onSubmit, error, busy, submit, pending, children }) {
           {error}
         </p>
       )}
-      <button className={styles.submit} type="submit" disabled={busy}>
+      <button className={styles.submit} type="submit" disabled={busy || disabled}>
         {busy ? pending : submit}
         {busy ? (
           <LoaderCircle

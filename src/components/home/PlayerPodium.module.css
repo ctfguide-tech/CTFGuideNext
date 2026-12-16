@@ -55,6 +55,7 @@
   --middle: #697eab;
   --base: #34456d;
   --shadow: #1c2a50;
+  position: relative;
   flex: 0 0 34%;
   min-width: 0;
   display: flex;
@@ -161,3 +162,13 @@
   margin-top: clamp(8px, 2.5cqi, 16px);
   filter: drop-shadow(0 8px 8px rgb(2 5 12 / 43%));
 }
+
+a.name::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 12px;
+}
+
+a.name:is(:hover, :focus-visible) { color: var(--shine); text-decoration: underline; }
+a.name:focus-visible::after { outline: 2px solid #9bc2ff; outline-offset: 2px; }

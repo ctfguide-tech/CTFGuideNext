@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { fetchJson } from '@/utils/request';
+import { statusLabels } from '@/components/moderation/reportFormat';
 
 const api = process.env.NEXT_PUBLIC_API_URL;
 const options = { includeAuth: true, cache: 'no-store' };
@@ -108,6 +109,11 @@ export function useModerationData() {
     return () => controller.current?.abort();
   }, [refreshQueues]);
 
+  function updateReportStatus(id, status) {
+    setReports(previous => previous.map(row => row.id === id ? { ...row, status } : row));
+    setNotice({ success: 'Request #' + id + ' marked ' + statusLabels[status].toLowerCase() + '.' });
+  }
+
   function handleSelectChallenge(id) {
     setSelectedChallenges((prev) => prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]);
   }
@@ -154,7 +160,7 @@ export function useModerationData() {
   }
 
   return {
-    queueState, refreshQueues, notice, dismiss: () => setNotice(null),
+    queueState, refreshQueues, updateReportStatus, notice, dismiss: () => setNotice(null),
     queues: {
       selectedChallenges, selectedChallengeSet: new Set(selectedChallenges),
       pendingChallenges, reports, onDeleteBulk: deleteBulk, onSelectChallenge: handleSelectChallenge,

@@ -1,12 +1,8 @@
 import { useState } from 'react';
 import { CheckCircle2, ChevronRight, Flag, Puzzle, Search, Trash2 } from 'lucide-react';
-import { formatUtcDateTime, safeJsonParse } from '@/utils/formatters';
+import { formatUtcDateTime } from '@/utils/formatters';
+import { isOpenReport, reportLabels, reportMetadata, statusLabels } from '@/components/moderation/reportFormat';
 import styles from './ModerationControls.module.css';
-
-const REPORT_LABELS = {
-  USER: 'User report', CHALLENGE: 'Challenge report', COMMENT: 'Comment report',
-  BUG: 'Bug report', FEATURE: 'Feature request',
-};
 
 function QueueSearch({ label, value, onChange }) {
   return (
@@ -88,6 +84,8 @@ export function ModerationQueuesPanel({
 }) {
   const [challengeSearch, setChallengeSearch] = useState('');
   const [reportSearch, setReportSearch] = useState('');
+  const [category, setCategory] = useState('');
+  const [status, setStatus] = useState('open');
   const [severity, setSeverity] = useState('');
   const query = challengeSearch.trim().toLowerCase();
   const reportQuery = reportSearch.trim().toLowerCase();
@@ -96,15 +94,17 @@ export function ModerationQueuesPanel({
   ).sort(newestFirst);
   const visibleSelections = challenges.filter(({ id }) => selectedChallengeSet.has(id)).length;
   const reportList = [...reports].sort(newestFirst).map((report) => {
-    const metadata = typeof report.metadata === 'string'
-      ? safeJsonParse(report.metadata, {}) : report.metadata;
+    const metadata = reportMetadata(report);
     const raw = report.severity || metadata?.severity;
     const priority = typeof raw === 'string' ? raw.toUpperCase() : '';
-    const label = REPORT_LABELS[report.type] || 'Report';
-    return { report, priority, label };
-  }).filter(({ report, priority, label }) =>
+    const label = reportLabels[report.type] || 'Report';
+    const subject = report.subject || metadata.subject;
+    return { report, priority, label, subject };
+  }).filter(({ report, priority, label, subject }) =>
+    (!category || report.type === category) &&
+    (!status || (status === 'open' ? isOpenReport(report) : (report.status || 'PENDING') === status)) &&
     (!severity || priority === severity) &&
-    [label, report.id, report.userId, report.desc].join(' ').toLowerCase().includes(reportQuery)
+    [label, '#' + report.id, report.userId, subject, report.desc].join(' ').toLowerCase().includes(reportQuery)
   );
 
   return (
@@ -159,34 +159,51 @@ export function ModerationQueuesPanel({
       </section>
       <section className={styles.panel}>
         <h2 className={styles.heading}>
-          <Flag size={18} aria-hidden="true" />Submitted reports
-          <span className={styles.count}>{reports.length}</span>
+          <Flag size={18} aria-hidden="true" />Reports &amp; support
+          <span className={styles.count}>{reportList.length}</span>
         </h2>
         {reports.length > 0 && (
-          <div className={styles.toolbar}>
-            <QueueSearch label="Search reports" value={reportSearch} onChange={setReportSearch} />
-            <select aria-label="Filter reports by severity" value={severity} onChange={(event) => setSeverity(event.target.value)}>
-              <option value="">All severities</option>
-              <option value="CRITICAL">Critical</option>
-              <option value="HIGH">High</option>
-              <option value="MEDIUM">Medium</option>
-              <option value="LOW">Low</option>
+          <div className={`${styles.toolbar} ${styles.reportTools}`}>
+            <QueueSearch label="Search reports and requests" value={reportSearch} onChange={setReportSearch} />
+            <select aria-label="Filter by status" value={status} onChange={(event) => setStatus(event.target.value)}>
+              <option value="open">Open</option>
+              <option value="">All statuses</option>
+              {Object.entries(statusLabels).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
             </select>
+            <select aria-label="Filter by category" value={category} onChange={(event) => {
+              setCategory(event.target.value);
+              setSeverity('');
+            }}>
+              <option value="">All categories</option>
+              {Object.entries(reportLabels).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
+            </select>
+            {(!category || category === 'BUG') && (
+              <select aria-label="Filter reports by severity" value={severity} onChange={(event) => setSeverity(event.target.value)}>
+                <option value="">All severities</option>
+                <option value="CRITICAL">Critical</option>
+                <option value="HIGH">High</option>
+                <option value="MEDIUM">Medium</option>
+                <option value="LOW">Low</option>
+              </select>
+            )}
           </div>
         )}
         {reportList.length ? (
           <ul className={styles.queue}>
-            {reportList.map(({ report, priority, label }) => (
+            {reportList.map(({ report, priority, label, subject }) => (
               <li key={report.id} className={styles.row}>
                 <button type="button" className={styles.open} onClick={() => onOpenReport(report)}>
                   <span className={styles.summary}>
                     <span className={styles.reportTitle}>
-                      <span className={styles.title}>{label}</span>
+                      <span className={styles.title}>{subject || label}</span>
                       {priority && <span className={styles.severity} data-level={priority}>{priority.toLowerCase()}</span>}
                     </span>
-                    {report.desc && <span className={styles.description}>{report.desc}</span>}
+                    {subject || report.desc ? <span className={styles.description}>{subject ? label : report.desc}</span> : null}
                     <span className={styles.meta}>
                       <span>#{report.id}</span>
+                      <span className={styles.requestStatus} data-status={report.status || 'PENDING'}>
+                        {statusLabels[report.status || 'PENDING']}
+                      </span>
                       <Submitted at={report.createdAt} />
                     </span>
                   </span>
@@ -196,7 +213,7 @@ export function ModerationQueuesPanel({
             ))}
           </ul>
         ) : (
-          <EmptyQueue filtered={reports.length > 0}>No submitted reports</EmptyQueue>
+          <EmptyQueue filtered={reports.length > 0}>No submitted reports or support requests</EmptyQueue>
         )}
       </section>
     </div>

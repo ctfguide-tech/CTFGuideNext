@@ -56,7 +56,7 @@ export function NavMobileMenu({
             </Disclosure.Button>
           )}
           <Disclosure.Button as={Link} href="/report" className={item}>
-            Report an issue
+            Help &amp; support
           </Disclosure.Button>
           <Disclosure.Button onClick={onLogout} className={item}>
             Sign out

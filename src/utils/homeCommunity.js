@@ -1,5 +1,5 @@
 // Profile URLs are user-controlled. Only embed CTFGuide's public uploads.
-const publicAvatar =
+export const publicAvatar =
   /^https:\/\/imagedelivery\.net\/1Dym4oPRvM_5USnDWCdSCw\/[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}\/public$/;
 
 async function readLeaderboard() {

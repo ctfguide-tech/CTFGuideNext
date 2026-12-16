@@ -8,6 +8,7 @@ import { StandardNav } from '@/components/StandardNav';
 import { Footer } from '@/components/Footer';
 import ViewChallenge from '@/components/moderation/ViewChallenge';
 import ViewReport from '@/components/moderation/ViewReport';
+import { isOpenReport } from '@/components/moderation/reportFormat';
 import { useModerationData, useOverview } from '@/components/extracted/shard-09/useModerationData';
 import { ModerationActionsPanel } from '@/components/extracted/shard-09/ModerationActionsPanel';
 import { ModerationQueuesPanel } from '@/components/extracted/shard-09/ModerationQueuesPanel';
@@ -63,10 +64,10 @@ function AdminPanel() {
   const tab = tabs.find(([key]) => key === router.query.tab)?.[0] || 'overview';
   const [range, setRange] = useState('7d');
   const { overview, refreshing, error, refresh } = useOverview(range, tab === 'overview');
-  const { queues, actions, queueState, refreshQueues, notice, dismiss } = useModerationData();
+  const { queues, actions, queueState, refreshQueues, updateReportStatus, notice, dismiss } = useModerationData();
   const [challenge, setChallenge] = useState(null);
   const [report, setReport] = useState(null);
-  const queueCount = queues.reports.length + queues.pendingChallenges.length;
+  const queueCount = queues.reports.filter(isOpenReport).length + queues.pendingChallenges.length;
   const totals = overview?.totals;
   const showingStats = tab === 'overview';
   const showingInfra = tab === 'infrastructure';
@@ -154,7 +155,9 @@ function AdminPanel() {
       )}
       {tab === 'tools' && <ModerationActionsPanel {...actions} />}
       <ViewChallenge open={Boolean(challenge)} selected={challenge} setOpen={(open) => { if (!open) setChallenge(null); }} onReviewed={refreshQueues} />
-      <ViewReport open={Boolean(report)} report={report} setOpen={(open) => { if (!open) setReport(null); }} />
+      {report && (
+        <ViewReport key={report.id} report={report} onClose={() => setReport(null)} onUpdated={updateReportStatus} />
+      )}
     </>
   );
 }

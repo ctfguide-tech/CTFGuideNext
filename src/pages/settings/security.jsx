@@ -1,6 +1,9 @@
 import { useContext, useState } from 'react';
 import Image from 'next/image';
-import { Check, Circle, Eye, EyeOff, LockKeyhole } from 'lucide-react';
+import Link from 'next/link';
+import { ArrowUpRight, Check, Circle } from 'lucide-react';
+import Passkeys from '@/components/settingComponents/Passkeys';
+import PasswordField from '@/components/settingComponents/PasswordField';
 import { Context } from '@/context';
 import { fetchJson } from '@/utils/request';
 import { SettingsActions, SettingsLayout } from '@/components/settingComponents/SettingsLayout';
@@ -12,37 +15,6 @@ const requirements = [
   ['A number', /[0-9]/],
   ['A special character such as !, @ or #', /[!@#$%^&*(),.?":{}|<>]/],
 ];
-
-function PasswordField({ id, label, value, onChange, ...props }) {
-  const [visible, setVisible] = useState(false);
-  const Toggle = visible ? EyeOff : Eye;
-  return (
-    <div>
-      <label htmlFor={id} className={styles.label}>{label}</label>
-      <div className={styles.control}>
-        <LockKeyhole size={17} aria-hidden="true" />
-        <input
-          type={visible ? 'text' : 'password'}
-          name={id}
-          id={id}
-          required
-          autoComplete={id === 'oldPassword' ? 'current-password' : 'new-password'}
-          value={value}
-          onChange={(event) => onChange(event.target.value)}
-          {...props}
-        />
-        <button
-          type="button"
-          aria-label={`${visible ? 'Hide' : 'Show'} ${label.toLowerCase()}`}
-          aria-controls={id}
-          onClick={() => setVisible(!visible)}
-        >
-          <Toggle size={17} aria-hidden="true" />
-        </button>
-      </div>
-    </div>
-  );
-}
 
 const empty = { oldPassword: '', password: '', confirmation: '' };
 
@@ -108,6 +80,7 @@ export default function Security() {
         <h2 className={styles.heading}>Security</h2>
         <p className={styles.subtitle}>Manage how you sign in to CTFGuide.</p>
       </div>
+      <Passkeys key={username} username={username} />
       {google ? (
         <div className={`${styles.panel} ${styles.body} flex items-start gap-4`}>
           <Image src="/google.png" alt="" width={28} height={28} />
@@ -143,6 +116,9 @@ export default function Security() {
           <SettingsActions id="saveSecurity" status={status} dirty={dirty} error={error} submit="Update password" success="Password updated" />
         </form>
       )}
+      <Link href="/report?type=account" className="mt-5 inline-flex min-h-10 items-center gap-1 text-sm font-medium text-blue-300 hover:underline">
+        Get account support <ArrowUpRight size={16} aria-hidden />
+      </Link>
     </SettingsLayout>
   );
 }
