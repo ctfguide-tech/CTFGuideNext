@@ -31,7 +31,7 @@ const poppins = Poppins({
   variable: '--font-poppins',
 });
 
-export default function App({ Component, pageProps }) {
+export default function App({ Component, pageProps, router }) {
   useHolidayTheme();
   const [username, setUsername] = useState('');
   const [role, setRole] = useState('');
@@ -97,7 +97,7 @@ export default function App({ Component, pageProps }) {
           <div className={`${inter.variable} ${lexend.variable} ${poppins.variable} ${poppins.className} min-h-full`}>
             <Component {...pageProps} />
             <Analytics />
-            <SpookyOverlay />
+            {router.pathname !== '/' && <SpookyOverlay />}
           </div>
         </Context.Provider>
       </LazyMotion>

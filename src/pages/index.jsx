@@ -1,85 +1,65 @@
 import Head from 'next/head';
-import { Header } from '@/components/Header';
-import { Hero } from '@/components/home/Hero';
-import { Footer } from '@/components/Footer';
-import { FeaturesPanel } from '@/components/home/FeaturePanel';
-import { LearningPanel } from '@/components/home/LearningPanel';
-import { Enterprise } from '@/components/home/Enterprise';
-import { SecondaryFeatures } from '@/components/home/SecondaryFeatures';
-import GP  from '@/components/home/GP';
-import { useEffect, useRef } from 'react';
+import Link from 'next/link';
+import { useContext } from 'react';
+import { Context } from '@/context';
+import { Hero, HomeHeader } from '@/components/home/Hero';
+import { Community } from '@/components/home/Community';
+import { getHomeCommunity } from '@/utils/homeCommunity';
+import styles from '@/components/home/Home.module.css';
 
-export default function Home() {
-  const sectionRef = useRef(null);
+const title = 'CTFGuide | Learn cybersecurity with hands-on CTF challenges';
+const description =
+  'Practice cybersecurity in your browser with capture the flag challenges, interactive labs, hints, and community writeups. Create a free CTFGuide account.';
 
-  useEffect(() => {
-    if (sectionRef.current) {
-      sectionRef.current.classList.add('animate-border');
-    }
-  }, []);
+export async function getStaticProps() {
+  const community = await getHomeCommunity();
+  return {
+    props: { community },
+    revalidate: community.members && community.leaders.length ? 900 : 60,
+  };
+}
+
+export default function Home({ community }) {
+  const { username } = useContext(Context);
+  const signedIn = Boolean(username);
 
   return (
-    <>
-   
+    <div className={styles.page}>
       <Head>
-        <meta property="og:title" content="CTFGuide" />
-
-        <title>CTFGuide</title>
-        <meta property="og:description" content="The data-driven simulation platform for finding and building cybersecurity talent." />
-        <meta property="og:image" content="/newSiteBanner.png" />
+        <title>{title}</title>
+        <meta name="description" content={description} />
+        <meta property="og:title" content={title} />
+        <meta property="og:description" content={description} />
+        <meta
+          property="og:image"
+          content="https://ctfguide.com/newSiteBanner.png"
+        />
         <meta property="og:type" content="website" />
         <meta property="og:url" content="https://ctfguide.com/" />
         <meta name="twitter:card" content="summary_large_image" />
-        <meta name="twitter:title" content="CTFGuide" />
-        <meta name="twitter:description" content="The data-driven simulation platform for finding and building cybersecurity talent." />
-        <meta name="twitter:image" content="/newSiteBanner.png" />
-
-
-
-
-        <style>
-          @import
-          url(&apos;https://fonts.googleapis.com/css2?family=Poppins&display=swap&apos;);
-        </style>
+        <meta name="twitter:title" content={title} />
+        <meta name="twitter:description" content={description} />
+        <meta
+          name="twitter:image"
+          content="https://ctfguide.com/newSiteBanner.png"
+        />
       </Head>
-    
-
-
-      <Hero />
-
-
-     <GP/>
-  
-
-<div className="hidden">
-      <SecondaryFeatures/>
-</div>
-
-
-
-      <div
-        ref={sectionRef}
-        className="relative mx-auto max-w-7xl px-6 py-24 text-center lg:px-8 overflow-hidden"
-        style={{ backgroundColor: '#1a1a1a' }}
-      >
-        <div className="border-beam"></div>
-        <div className="meteor-shower"></div>
-        <div className="text-center relative z-10 p-8">
-          <h1 className="mx-auto mb-8 text-center text-5xl font-bold text-white leading-tight">
-            Ready to embark on your hacking journey?
-          </h1>
-          <p className="mx-auto mb-12 max-w-2xl text-xl text-gray-300">
-            Join our community of cybersecurity enthusiasts and start sharpening your skills today!
-          </p>
-          <a
-            href="./register"
-            className="inline-block px-8 py-3.5 text-2xl font-semibold text-white bg-blue-600 rounded-full hover:bg-blue-700 transition-colors duration-300"
-          >
-            Create Your Account
-          </a>
-        </div>
-      </div>
-      <Footer />
-    </>
+      <HomeHeader signedIn={signedIn} />
+      <main>
+        <Hero signedIn={signedIn} />
+        <Community {...community} signedIn={signedIn} />
+      </main>
+      <footer className={styles.footer}>
+        <span suppressHydrationWarning>
+          © {new Date().getFullYear()} CTFGuide
+        </span>
+        <nav aria-label="Footer">
+          <Link href="/education">For educators</Link>
+          <Link href="/careers">Careers</Link>
+          <Link href="/privacy-policy">Privacy</Link>
+          <Link href="/terms-of-service">Terms</Link>
+        </nav>
+      </footer>
+    </div>
   );
 }
