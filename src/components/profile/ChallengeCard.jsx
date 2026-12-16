@@ -61,7 +61,6 @@ const ChallengeCard = ({ challenge, className = '', ...props }) => {
   const fallbackPfp = `https://robohash.org/${encodeURIComponent(creatorUsername || 'user')}.png?set=set1&size=150x150`;
   const [creatorPfp, setCreatorPfp] = useState('');
   const [creator, setCreator] = useState(null);
-  const baseUrl = process.env.NEXT_PUBLIC_FRONTEND_URL || '';
 
   useEffect(() => {
     if (!creatorUsername) return undefined;
@@ -93,7 +92,7 @@ const ChallengeCard = ({ challenge, className = '', ...props }) => {
     <Link
       {...props}
       className={`group w-full border-l-4 ${borderClass} ${solvedBgClass} px-5 py-6 transition-colors duration-300 hover:bg-[#2c2c2c] ${className}`}
-      href={`${baseUrl}/challenges/${challenge.id}`}
+      href={`/challenges/${challenge.id}`}
     >
       <div className="flex justify-between">
         <h1 className="truncate text-2xl text-white w-2/3">{challenge.title}</h1>
@@ -113,15 +112,18 @@ const ChallengeCard = ({ challenge, className = '', ...props }) => {
         <img
           className="h-5 w-5 mr-2 rounded-full"
           src={creatorPfp || fallbackPfp}
+          onError={() => setCreatorPfp('/default_pfp.jpeg')}
           alt={`${creatorUsername || 'Creator'} avatar`}
         />
-        <span>@{creatorUsername}</span>
+        <span className="truncate">@{creatorUsername}</span>
         <CreatorRoleBadge role={creator?.role} />
       </div>
 
-      <div className="mt-4 flex items-center">
+      <div className="mt-4 flex flex-wrap items-center gap-y-2">
         <PuzzlePieceIcon className="h-5 w-5 mr-2 text-white" aria-hidden="true" />
-        <span className="text-white">{challenge.category}</span>
+        <span className="min-w-0 truncate text-white">
+          {Array.isArray(challenge.category) ? challenge.category.join(', ') : challenge.category}
+        </span>
         <span className={`ml-4 px-2 rounded-sm text-sm font-bold capitalize ${badgeClass}`}>
           {challenge.difficulty ? challenge.difficulty.toLowerCase() : <Skeleton />}
         </span>

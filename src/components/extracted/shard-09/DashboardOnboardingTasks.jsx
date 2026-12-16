@@ -12,8 +12,8 @@ export function DashboardOnboardingTasks({ account, streak }) {
   ];
 
   return (
-    <section className="relative rounded-2xl border border-white/10 px-5 py-4">
-      <h2 className="text-base font-[600]">Getting started</h2>
+    <section className="relative mx-4 mb-4 rounded-lg bg-neutral-800/50 px-5 py-4">
+      <h2 className="text-2xl font-semibold">Onboarding Tasks</h2>
       <button type="button" onClick={() => setHidden(true)} aria-label="Hide getting started" className="absolute right-2 top-2 rounded-lg p-2 text-neutral-400 hover:bg-neutral-800 hover:text-white">
         <X size={18} aria-hidden="true" />
       </button>

@@ -17,8 +17,8 @@ test('daily streak, challenges, and Pro offer use real API state', async (t) => 
   };
   const streak = { current: 5, best: 12, totalSolves: 34, todayCount: 0, solvedToday: false };
   const challenges = [
-    { id: 'a', title: 'An Old Image', category: ['Forensics'], creator: 'sim', difficulty: 'EASY', views: 745 },
-    { id: 'b', title: 'Byte-Sized Art', category: ['Programming'], creator: 'debug', difficulty: 'MEDIUM', views: 364 },
+    { id: 'a', title: 'An Old Image', category: ['Forensics'], creator: 'sim', upvotes: 21, downvotes: 0, difficulty: 'EASY', views: 745 },
+    { id: 'b', title: 'Byte-Sized Art', category: ['Programming'], creator: 'debug', upvotes: 7, downvotes: 1, difficulty: 'MEDIUM', views: 364 },
   ];
   const fixtures = {
     '/api/auth/session': { token: 'test-only' },
@@ -62,6 +62,9 @@ test('daily streak, challenges, and Pro offer use real API state', async (t) => 
   await page.waitForSelector(progress);
   await page.waitForSelector('main aside a[href="/settings/billing"]');
   await page.waitForSelector('main a[href="/challenges/c"]');
+  await page.waitForSelector('a[aria-label="ace profile"]');
+  assert.match(await page.$eval('main aside', (el) => el.innerText), /Global Feed/);
+  assert.match(await page.$eval('main', (el) => el.innerText), /Recommended Challenges/);
   assert.deepEqual(await page.$eval(progress, (p) => [p.ariaValueNow, p.ariaValueMax]), ['5', '7']);
   assert.match(await page.$eval('main', (el) => el.innerText), /reach day 6/);
   for (const width of [1440, 1024, 768, 390, 320]) {
@@ -81,7 +84,7 @@ test('daily streak, challenges, and Pro offer use real API state', async (t) => 
   fixtures['/account/streak'] = { ...streak, current: 7, todayCount: 2, solvedToday: true };
   await page.click('main button::-p-text(Try again)');
   await page.waitForSelector(progress);
-  await page.waitForSelector('main h1 a');
+  await page.waitForSelector('a[aria-label="ace profile"]');
   assert.deepEqual(await page.$eval(progress, (p) => [p.ariaValueNow, p.ariaValueMax]), ['7', '14']);
   assert.match(await page.$eval('main', (el) => el.innerText), /Daily goal complete/);
   assert.equal(await page.$('main aside a[href="/settings/billing"]'), null);

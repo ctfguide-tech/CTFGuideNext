@@ -1,4 +1,5 @@
-// With Next.js running, run AUTH_BASE_URL=http://localhost:3000 node src/tests/auth.browser.mjs
+// Start Next.js with NEXT_PUBLIC_GOOGLE_CLIENT_ID set (a placeholder works).
+// Run AUTH_BASE_URL=http://localhost:3000 node src/tests/auth.browser.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import puppeteer from 'puppeteer';
@@ -8,6 +9,23 @@ assert.ok(['localhost', '127.0.0.1', '[::1]'].includes(base.hostname));
 const email = 'learner@example.invalid';
 const password = 'TestOnly42!';
 const submit = 'form button[type=submit]';
+const sessionToken = 'mock-session';
+const googleEmail = 'google@example.invalid';
+const googleScript = `
+  window.google = { accounts: { id: {
+    initialize({ callback }) { this.callback = callback; },
+    renderButton(container, { width }) {
+      const button = document.createElement('button');
+      button.id = 'mock-google';
+      button.textContent = 'Continue with Google';
+      button.style.width = width + 'px';
+      button.onclick = () => this.callback({
+        credential: 'mock.' + btoa(JSON.stringify({ email: '${googleEmail}' })) + '.mock'
+      });
+      container.replaceChildren(button);
+    }
+  } } };
+`;
 const fixtures = {
   '/account/login': [401, { success: false, message: 'Incorrect email or password' }],
   '/account/check-email': [200, { success: true }],
@@ -17,6 +35,7 @@ const fixtures = {
 
 async function mockAuth(page) {
   const calls = [];
+  const responses = { ...fixtures };
   await page.setRequestInterception(true);
   page.on('request', async (request) => {
     const url = new URL(request.url());
@@ -28,20 +47,31 @@ async function mockAuth(page) {
       'Access-Control-Allow-Methods': 'POST, OPTIONS',
     };
     if (method === 'OPTIONS') return request.respond({ status: 204, headers });
-    if (url.pathname === '/api/auth/session') {
+    if (url.origin === 'https://accounts.google.com' && url.pathname === '/gsi/client') {
+      return request.respond({ status: 200, contentType: 'application/javascript', body: googleScript });
+    }
+    if (url.origin === base.origin && url.pathname === '/api/auth/session') {
+      if (method === 'POST') {
+        const data = JSON.parse(await request.fetchPostData());
+        calls.push({ path: url.pathname, data });
+        return request.respond({
+          status: 200, contentType: 'application/json', body: '{"ok":true}',
+          headers: { 'Set-Cookie': `idToken=${sessionToken}; Path=/; HttpOnly; SameSite=Lax` },
+        });
+      }
       return request.respond({ status: 200, contentType: 'application/json', body: '{}' });
     }
     const path = Object.keys(fixtures).find((route) => url.pathname.endsWith(route));
     if (method === 'POST' && path) {
       calls.push({ path, data: JSON.parse(await request.fetchPostData()) });
-      const [status, data] = fixtures[path];
+      const [status, data] = responses[path];
       return request.respond({ status, headers, contentType: 'application/json', body: JSON.stringify(data) });
     }
     // Only the local app and its static assets may access the network.
     if (method === 'GET' && url.origin === base.origin) return request.continue();
     return request.abort();
   });
-  return calls;
+  return { calls, responses };
 }
 
 async function checkWidth(page, step) {
@@ -62,17 +92,18 @@ async function waitForError(page) {
 }
 
 for (const viewport of [{ width: 360, height: 800 }, { width: 1440, height: 900 }]) {
-  test(`email sign-in and verification at ${viewport.width}px`, async (t) => {
+  test(`email sign-in, verification and Google registration at ${viewport.width}px`, async (t) => {
     const browser = await puppeteer.launch();
     t.after(() => browser.close());
     const page = await browser.newPage();
     await page.setViewport(viewport);
-    const calls = await mockAuth(page);
+    const { calls, responses } = await mockAuth(page);
 
     async function open(route) {
       await Promise.all([
         page.waitForResponse((res) => new URL(res.url()).pathname === '/api/auth/session'),
-        page.goto(new URL(route, base).href, { waitUntil: 'load' }),
+        page.goto(new URL(route, base).href, { waitUntil: 'load' })
+          .then((response) => assert.equal(response.status(), 200, route + ' failed to load')),
       ]);
       await page.evaluate(() => document.fonts.ready.then(() => true));
       await checkWidth(page, route);
@@ -110,5 +141,39 @@ for (const viewport of [{ width: 360, height: 800 }, { width: 1440, height: 900 
     await page.click('button::-p-text(Change email)');
     await page.waitForSelector('#email-address', { visible: true });
     assert.equal(await page.$('#code'), null);
+    assert.equal(await page.$eval('#email-address', (el) => el.value), email);
+
+    responses['/email/verify'] = [200, { success: true }];
+    await page.click(submit);
+    await page.waitForSelector('#code', { visible: true });
+    assert.equal(await page.$eval('#code', (el) => el.value), '');
+    await page.type('#code', '654321');
+    await page.click(submit);
+    await page.waitForSelector('#onboarding-username', { visible: true });
+    assert.deepEqual(calls.at(-1), { path: '/email/verify', data: { email, code: '654321' } });
+
+    calls.length = 0;
+    await open('/register');
+    await page.waitForSelector('#mock-google', { visible: true });
+    await page.click('#mock-google');
+    await page.waitForSelector('#onboarding-username', { visible: true });
+    assert.deepEqual(calls, [{ path: '/account/check-email', data: { email: googleEmail } }]);
+
+    calls.length = 0;
+    responses['/account/login'] = [200, {
+      success: true,
+      token: sessionToken,
+      body: { username: 'learner', accountType: 'EMAIL', role: 'USER' },
+    }];
+    await open('/login');
+    await page.type('#login-email', email);
+    await page.type('#password', password);
+    await page.click(submit);
+    await page.waitForFunction(() => location.pathname === '/dashboard');
+    assert.deepEqual(calls, [
+      { path: '/account/login', data: { email, password, accountType: 'EMAIL' } },
+      { path: '/api/auth/session', data: { token: sessionToken } },
+    ]);
+    assert.equal(await page.evaluate(() => localStorage.getItem('username')), 'learner');
   });
 }

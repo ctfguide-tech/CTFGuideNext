@@ -11,8 +11,9 @@ const DEFAULT_BANNER_STYLE = {
     'url("https://images.unsplash.com/photo-1633259584604-afdc243122ea?ixlib=rb-4.0.3&ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&auto=format&fit=crop&w=1770&q=80")',
 };
 
-export function DashboardHeader() {
-  const { username } = useContext(Context);
+export function DashboardHeader({ account } = {}) {
+  const { username: contextUsername } = useContext(Context);
+  const username = account?.username || contextUsername;
   const [location, setLocation] = useState('');
   const [github, setGithub] = useState('');
   const [pfp, setPfp] = useState('');
@@ -20,6 +21,11 @@ export function DashboardHeader() {
   const [role, setRole] = useState('');
 
   useEffect(() => {
+    if (account !== undefined) {
+      setLocation(account?.location || '');
+      setRole(account?.role || '');
+      return;
+    }
     let cancelled = false;
     const controller = new AbortController();
 
@@ -46,9 +52,13 @@ export function DashboardHeader() {
       cancelled = true;
       controller.abort();
     };
-  }, []);
+  }, [account]);
 
   useEffect(() => {
+    if (account?.profileImage) {
+      setPfp(account.profileImage);
+      return;
+    }
     if (!username) {
       return undefined;
     }
@@ -77,7 +87,7 @@ export function DashboardHeader() {
       cancelled = true;
       controller.abort();
     };
-  }, [username]);
+  }, [username, account?.profileImage]);
 
   const profileHref = username ? `/users/${username}` : '#';
 
@@ -86,7 +96,7 @@ export function DashboardHeader() {
       <div>
         <div
           style={DEFAULT_BANNER_STYLE}
-          className="h-20 w-full object-cover lg:h-20"
+          className="h-20 w-full bg-neutral-800 object-cover lg:h-20"
         />
       </div>
       <div className="mx-auto max-w-7xl">
@@ -97,6 +107,7 @@ export function DashboardHeader() {
                 <img
                   className="h-32 w-32 rounded-full hover:bg-[#212121] sm:h-32 sm:w-32"
                   src={pfp}
+                  onError={() => setPfp('/default_pfp.jpeg')}
                   alt={username || ''}
                 />
               )) || (
@@ -111,7 +122,7 @@ export function DashboardHeader() {
             </Link>
           </div>
           <div className="mt-6 sm:flex sm:min-w-0 sm:flex-1 sm:items-center sm:justify-end sm:space-x-6 sm:pb-1">
-            <div className="mt-6 min-w-0 flex-1 sm:hidden md:block text-center sm:text-left">
+            <div className="mt-6 min-w-0 flex-1 text-center sm:text-left">
               <div className="items-center mt-8 truncate text-3xl sm:text-3xl lg:text-2xl font-bold text-white">
                 {username || (
                   <Skeleton
@@ -134,15 +145,15 @@ export function DashboardHeader() {
                   </span>
                 )}
               </div>
-              <p className="text-white hidden sm:block">
-                <i className="fas fa-map-marker-alt mt-2" aria-hidden="true" />{' '}
-                {location || (
+              <p className="hidden truncate text-white sm:block">
+                {location && <i className="fas fa-map-marker-alt mt-2" aria-hidden="true" />}{' '}
+                {location || (account === undefined && (
                   <Skeleton
-                    width="25rem"
+                    width="min(25rem, 100%)"
                     baseColor="#262626"
                     highlightColor="#3a3a3a"
                   />
-                )}
+                ))}
               </p>
             </div>
             <div className="hidden mt-12 flex justify-center sm:justify-stretch px-4 sm:px-4 md:px-0 lg:px-0">
