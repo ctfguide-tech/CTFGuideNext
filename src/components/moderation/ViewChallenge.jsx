@@ -1,93 +1,88 @@
 import React, { Fragment, useEffect, useState } from 'react';
 import { Dialog, Transition } from '@headlessui/react';
 import { XMarkIcon } from '@heroicons/react/24/outline';
-import request from '@/utils/request';
+import { fetchJson } from '@/utils/request';
 import ViewChallengeDetails from '@/components/extracted/shard-07/ViewChallengeDetails';
 
-const INITIAL_CHALLENGE = {
-  title: 'Loading...',
-  content: 'Loading...',
-  solution: 'Loading...',
-  difficulty: 'Loading...',
-  snote: 'No previous notes',
-};
-
-const ViewChallenge = ({ open, setOpen, selected }) => {
-  const [challenge, setChallenge] = useState(INITIAL_CHALLENGE);
-  const [isLoading, setIsLoading] = useState(false);
+const ViewChallenge = ({ open, setOpen, selected, onReviewed }) => {
+  const [challenge, setChallenge] = useState(null);
+  const [pending, setPending] = useState('');
+  const [error, setError] = useState('');
   const [moderatorNotes, setModeratorNotes] = useState('');
   const [basePoints, setBasePoints] = useState('');
+  const endpoint = `${process.env.NEXT_PUBLIC_API_URL}/challenges/${encodeURIComponent(selected)}`;
 
   useEffect(() => {
-    if (!selected) return undefined;
-    let cancelled = false;
-    setChallenge(INITIAL_CHALLENGE);
+    if (!open || !selected) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    setChallenge(null);
+    setError('');
+    setBasePoints('');
+    setModeratorNotes('');
 
-    const fetchChallengeData = async () => {
+    async function load() {
       try {
-        const response = await request(
-          `${process.env.NEXT_PUBLIC_API_URL}/challenges/${selected}`,
-          'GET'
-        );
-        if (cancelled) return;
-        if (!response?.body) return;
-
-        setChallenge(response.body);
-        setModeratorNotes(response.body.snote || '');
-      } catch (error) {
-        console.error(error);
+        const { ok, data } = await fetchJson(endpoint, { includeAuth: true, signal });
+        if (signal.aborted) return;
+        if (!ok || !data?.body) throw new Error();
+        setChallenge(data.body);
+        setModeratorNotes(data.body.snote || '');
+        setBasePoints(data.body.basePoints || '');
+      } catch {
+        if (!signal.aborted) setError('Couldn’t load this challenge. Close the panel and try again.');
       }
-    };
+    }
 
-    fetchChallengeData();
-    return () => {
-      cancelled = true;
-    };
-  }, [selected]);
+    load();
+    return () => controller.abort();
+  }, [endpoint, open, selected]);
 
-  const handleRequestChanges = async () => {
+  function close() {
+    if (!pending) setOpen(false);
+  }
+
+  async function review(action) {
+    if (!challenge || pending) return;
+    const approve = action === 'approve';
     const reason = moderatorNotes.trim();
-    if (!reason) {
-      alert('Please provide a reason in the moderator notes.');
+    if (!approve && !reason) {
+      setError('Add moderator notes so the creator knows what to change.');
       return;
     }
-
-    try {
-      await request(
-        `${process.env.NEXT_PUBLIC_API_URL}/challenges/${selected}/deny`,
-        'POST',
-        { reason }
-      );
-      alert('Challenge denied successfully!');
-    } catch (error) {
-      console.error(error);
-      alert('Failed to deny challenge!');
+    if (approve && (basePoints === '' || !Number.isInteger(Number(basePoints)))) {
+      setError('Set the base points to a whole number before approving.');
+      return;
     }
-  };
-
-  const handleApprove = async () => {
-    setIsLoading(true);
+    setPending(action);
+    setError('');
     try {
-      await request(
-        `${process.env.NEXT_PUBLIC_API_URL}/challenges/${selected}/approve`,
-        'POST',
-        { basePoints }
-      );
-      window.location.reload();
-    } catch (error) {
-      console.error(error);
+      const { ok, data } = await fetchJson(endpoint + '/' + action, {
+        method: 'POST',
+        includeAuth: true,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(approve ? { basePoints: Number(basePoints) } : { reason }),
+      });
+      if (!ok || !data?.success) {
+        setError(data?.error || 'Couldn’t save this review. Please try again.');
+        return;
+      }
+      setOpen(false);
+      onReviewed?.(selected);
+    } catch {
+      setError('Couldn’t confirm this review. Refresh the queue before trying again.');
     } finally {
-      setIsLoading(false);
+      setPending('');
     }
-  };
+  }
 
   return (
     <Transition.Root show={open} as={Fragment}>
-      <Dialog className="relative z-10" onClose={setOpen}>
-        <div className="fixed inset-0" />
+      <Dialog className="relative z-50" onClose={close}>
+        <div className="fixed inset-0 bg-black/60" />
         <div className="fixed inset-0 overflow-hidden">
           <div className="absolute inset-0 overflow-hidden">
-            <div className="pointer-events-none fixed inset-y-0 right-0 flex max-w-full pl-10">
+            <div className="pointer-events-none fixed inset-y-0 right-0 flex max-w-full sm:pl-10">
               <Transition.Child
                 as={Fragment}
                 enter="transform transition ease-in-out duration-100 sm:duration-700"
@@ -103,13 +98,14 @@ const ViewChallenge = ({ open, setOpen, selected }) => {
                       <div className="px-4 sm:px-6">
                         <div className="flex items-start justify-between">
                           <Dialog.Title className="font-semibold leading-6 text-xl text-white">
-                            {challenge?.title || 'Loading...'}
+                            {challenge?.title || (error ? 'Challenge review' : 'Loading…')}
                           </Dialog.Title>
                           <div className="ml-3 flex h-7 items-center">
                             <button
                               type="button"
                               className="relative rounded-md text-neutral-400 focus:outline-none focus:ring-2"
-                              onClick={() => setOpen(false)}
+                              onClick={close}
+                              disabled={Boolean(pending)}
                             >
                               <span className="absolute -inset-2.5" />
                               <span className="sr-only">Close panel</span>
@@ -118,93 +114,36 @@ const ViewChallenge = ({ open, setOpen, selected }) => {
                           </div>
                         </div>
                       </div>
-                      <ViewChallengeDetails
+                      {challenge && <ViewChallengeDetails
                         challenge={challenge}
                         moderatorNotes={moderatorNotes}
                         onModeratorNotesChange={setModeratorNotes}
                         basePoints={basePoints}
                         onBasePointsChange={setBasePoints}
-                      />
+                      />}
                     </div>
-                    <div className="flex flex-shrink-0 justify-end px-4 py-4">
-                      <button
-                        type="button"
-                        className="rounded-md px-3 py-2 text-sm font-semibold text-white shadow-sm ring-1 ring-inset ring-gray-300 hover:ring-gray-400"
-                        onClick={() => setOpen(false)}
-                      >
-                        <XMarkIcon className="h-5 w-5 inline mr-2" aria-hidden="true" />
+                    {error && <p role="alert" className="px-4 py-3 text-sm text-red-300 sm:px-6">{error}</p>}
+                    <div className="flex shrink-0 flex-wrap justify-end gap-2 px-4 py-4 text-sm font-medium text-white sm:px-6">
+                      <button type="button" className="rounded-lg border border-neutral-700 px-3 py-2 hover:bg-neutral-800" onClick={close} disabled={Boolean(pending)}>
                         Cancel
                       </button>
+                      <a href={`/challenges/${encodeURIComponent(selected)}`} target="_blank" rel="noopener noreferrer" className="rounded-lg border border-neutral-700 px-3 py-2 hover:bg-neutral-800">View challenge</a>
+                      <a href={`/create/edit?id=${encodeURIComponent(selected)}`} target="_blank" rel="noopener noreferrer" className="rounded-lg border border-neutral-700 px-3 py-2 hover:bg-neutral-800">Edit challenge</a>
                       <button
                         type="button"
-                        className="ml-4 rounded-md bg-blue-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500"
-                        onClick={() =>
-                          window.open(
-                            `../../challenges/${selected}`,
-                            '_blank',
-                            'noopener,noreferrer'
-                          )
-                        }
+                        className="rounded-lg border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-amber-200 hover:bg-amber-400/20 disabled:opacity-50"
+                        disabled={!challenge || Boolean(pending)}
+                        onClick={() => review('deny')}
                       >
-                        <i className="fas fa-external-link-alt mr-2" aria-hidden="true" />
-                        Go to Challenge Page
+                        {pending === 'deny' ? 'Sending…' : 'Request changes'}
                       </button>
                       <button
                         type="button"
-                        className="ml-4 w-auto rounded-md bg-blue-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500"
-                        onClick={() =>
-                          window.open(
-                            `../../create/edit?id=${selected}`,
-                            '_blank',
-                            'noopener,noreferrer'
-                          )
-                        }
+                        className="rounded-lg bg-blue-600 px-3 py-2 hover:bg-blue-500 disabled:opacity-50"
+                        onClick={() => review('approve')}
+                        disabled={!challenge || Boolean(pending)}
                       >
-                        <i className="fas fa-edit mr-2" aria-hidden="true" />
-                        Edit Challenge
-                      </button>
-                      <button
-                        type="button"
-                        onClick={handleRequestChanges}
-                        className="ml-4 justify-center rounded-md bg-yellow-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-yellow-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-yellow-500"
-                      >
-                        <i className="fas fa-exclamation-triangle mr-2" aria-hidden="true" />
-                        Request Changes
-                      </button>
-                      <button
-                        type="button"
-                        onClick={handleApprove}
-                        disabled={isLoading}
-                        className="ml-4 justify-center rounded-md bg-green-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-green-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-500"
-                      >
-                        {isLoading ? (
-                          <svg
-                            className="animate-spin h-5 w-5 text-white"
-                            xmlns="http://www.w3.org/2000/svg"
-                            fill="none"
-                            viewBox="0 0 24 24"
-                            aria-hidden="true"
-                          >
-                            <circle
-                              className="opacity-25"
-                              cx="12"
-                              cy="12"
-                              r="10"
-                              stroke="currentColor"
-                              strokeWidth="4"
-                            />
-                            <path
-                              className="opacity-75"
-                              fill="currentColor"
-                              d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"
-                            />
-                          </svg>
-                        ) : (
-                          <>
-                            <i className="fas fa-check mr-2" aria-hidden="true" />
-                            Approve
-                          </>
-                        )}
+                        {pending === 'approve' ? 'Approving…' : 'Approve'}
                       </button>
                     </div>
                   </div>

@@ -1,216 +1,168 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import request from '@/utils/request';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { fetchJson } from '@/utils/request';
 
-const USER_ACTION_CONFIG = {
-  disableAccount: { success: 'Account disabled successfully!', failure: 'Failed to disable account.', error: 'An error occurred while disabling the account.' },
-  enableAccount: { success: 'Account enabled successfully!', failure: 'Failed to enable account.', error: 'An error occurred while enabling the account.' },
-  warnUser: { success: 'User warned successfully!', failure: 'Failed to warn user.', error: 'An error occurred while warning the user.' },
-  resetPFP: { success: 'Profile picture reset successfully!', failure: 'Failed to reset profile picture.', error: 'An error occurred while resetting the profile picture.' },
-  resetBanner: { success: 'Banner reset successfully!', failure: 'Failed to reset banner.', error: 'An error occurred while resetting the banner.' },
-  resetBio: { success: 'Bio reset successfully!', failure: 'Failed to reset bio.', error: 'An error occurred while resetting the bio.' },
-};
+const api = process.env.NEXT_PUBLIC_API_URL;
+const options = { includeAuth: true, cache: 'no-store' };
 
-const CHALLENGE_ACTION_CONFIG = {
-  deleteChallenge: { success: 'Challenge deleted successfully!', failure: 'Failed to delete challenge.', error: 'An error occurred while deleting the challenge.' },
-  unapproveChallenge: { success: 'Challenge unapproved successfully!', failure: 'Failed to unapprove challenge.', error: 'An error occurred while unapproving the challenge.' },
-};
+async function get(path, signal) {
+  const { ok, data, status } = await fetchJson(api + path, { ...options, signal });
+  if (!ok) throw Object.assign(new Error('Could not load moderation data.'), { status });
+  return data;
+}
+
+async function post(path, body) {
+  try {
+    const { ok, data } = await fetchJson(api + '/admin/' + path, {
+      ...options,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body || {}),
+    });
+    return ok && data?.success ? { success: data.success } : { error: data?.error || data?.message || 'Action failed. Try again.' };
+  } catch {
+    return { error: 'Could not confirm the action. Refresh before trying again.' };
+  }
+}
+
+export function useOverview(range, enabled) {
+  const [overview, setOverview] = useState(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState(false);
+  const [revision, setRevision] = useState(0);
+  const refresh = () => setRevision((count) => count + 1);
+
+  useEffect(() => {
+    if (!enabled) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    let timer;
+    async function load() {
+      setRefreshing(true);
+      try {
+        const data = await get('/admin/overview?range=' + range, signal);
+        if (data?.range !== range || !data.metrics || !Array.isArray(data.series)) throw new Error();
+        if (signal.aborted) return;
+        setOverview(data);
+        setError(false);
+      } catch (failure) {
+        if (signal.aborted) return;
+        if ([401, 403].includes(failure.status)) setOverview(null);
+        setError(true);
+      } finally {
+        if (!signal.aborted) {
+          setRefreshing(false);
+          schedule();
+        }
+      }
+    }
+    function schedule() {
+      timer = setTimeout(() => {
+        if (document.hidden) schedule();
+        else load();
+      }, 60000);
+    }
+    setError(false);
+    load();
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, [enabled, range, revision]);
+
+  return { overview: overview?.range === range ? overview : null, error, refreshing, refresh };
+}
 
 export function useModerationData() {
   const [selectedChallenges, setSelectedChallenges] = useState([]);
-  const [selectedId, setSelectedId] = useState(null);
   const [pendingChallenges, setPendingChallenges] = useState([]);
-  const [challengeIsOpen, setChallengeIsOpen] = useState(false);
   const [reports, setReports] = useState([]);
-  const [selectedReport, setSelectedReport] = useState(null);
-  const [reportIsOpen, setReportIsOpen] = useState(false);
-  const [stats, setStats] = useState(null);
-
+  const [queueState, setQueueState] = useState('loading');
+  const [notice, setNotice] = useState(null);
   const [targetUsername, setTargetUsername] = useState('');
   const [userReason, setUserReason] = useState('');
   const [challengeId, setChallengeId] = useState('');
   const [challengeReason, setChallengeReason] = useState('');
+  const controller = useRef(null);
 
-  const selectedChallengeSet = useMemo(
-    () => new Set(selectedChallenges),
-    [selectedChallenges]
-  );
-
-  const fetchPendingChallenges = useCallback(async (signal) => {
+  const refreshQueues = useCallback(async () => {
+    controller.current?.abort();
+    controller.current = new AbortController();
+    const { signal } = controller.current;
+    setQueueState('loading');
     try {
-      const response = await request(
-        `${process.env.NEXT_PUBLIC_API_URL}/pending`,
-        'GET',
-        null,
-        signal ? { signal } : undefined
-      );
-      if (!signal?.aborted) {
-        setPendingChallenges(response || []);
-      }
-    } catch (error) {
-      if (!signal?.aborted) {
-        console.error(error);
-      }
+      const [reports, pending] = await Promise.all([get('/reports', signal), get('/pending', signal)]);
+      if (signal.aborted) return;
+      if (!Array.isArray(reports) || !Array.isArray(pending)) throw new Error();
+      setReports(reports);
+      setPendingChallenges(pending);
+      const ids = new Set(pending.map((item) => item.id));
+      setSelectedChallenges((prev) => prev.filter((id) => ids.has(id)));
+      setQueueState('ready');
+    } catch {
+      if (!signal.aborted) setQueueState('error');
     }
   }, []);
 
   useEffect(() => {
-    let cancelled = false;
-    const controller = new AbortController();
-    const apiUrl = process.env.NEXT_PUBLIC_API_URL;
-    const reqOpts = { signal: controller.signal };
+    refreshQueues();
+    return () => controller.current?.abort();
+  }, [refreshQueues]);
 
-    const loadInitial = async () => {
-      const [reportsRes, pendingRes, statsRes] = await Promise.all([
-        request(`${apiUrl}/reports`, 'GET', null, reqOpts),
-        request(`${apiUrl}/pending`, 'GET', null, reqOpts),
-        request(`${apiUrl}/admin/stats`, 'GET', null, reqOpts),
-      ]);
-      if (cancelled) return;
-      if (reportsRes) setReports(reportsRes);
-      if (pendingRes) setPendingChallenges(pendingRes);
-      if (statsRes) setStats(statsRes);
-    };
+  function handleSelectChallenge(id) {
+    setSelectedChallenges((prev) => prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]);
+  }
 
-    loadInitial().catch((error) => {
-      if (!cancelled) {
-        console.error('Failed to load moderation data', error);
-      }
-    });
-
-    return () => {
-      cancelled = true;
-      controller.abort();
-    };
-  }, []);
-
-  const handleSelectChallenge = (id) => {
-    setSelectedChallenges((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
-    );
-  };
-
-  const runUserAction = async (actionKey) => {
-    const config = USER_ACTION_CONFIG[actionKey];
-    if (!config) return;
-    if (!targetUsername) {
-      alert('Please enter a username.');
-      return;
-    }
-
-    try {
-      const response = await request(
-        `${process.env.NEXT_PUBLIC_API_URL}/admin/${targetUsername}/${actionKey}`,
-        'POST',
-        { reason: userReason }
-      );
-      alert(response?.success ? config.success : config.failure);
+  async function runUserAction(action) {
+    const username = targetUsername.trim();
+    if (!username) return;
+    const result = await post(encodeURIComponent(username) + '/' + action, { reason: userReason.trim() });
+    setNotice(result);
+    if (result.success) {
       setTargetUsername('');
       setUserReason('');
-    } catch (error) {
-      console.error(error);
-      alert(config.error);
     }
-  };
+  }
 
-  const runChallengeAction = async (actionKey) => {
-    const config = CHALLENGE_ACTION_CONFIG[actionKey];
-    if (!config) return;
-
-    try {
-      const response = await request(
-        `${process.env.NEXT_PUBLIC_API_URL}/admin/${challengeId}/${actionKey}`,
-        'POST',
-        { reason: challengeReason }
-      );
-      alert(response?.success ? config.success : config.failure);
+  async function runChallengeAction(action) {
+    const id = challengeId.trim();
+    if (!id) return;
+    const result = await post(encodeURIComponent(id) + '/' + action, { reason: challengeReason.trim() });
+    setNotice(result);
+    if (result.success) {
       setChallengeId('');
       setChallengeReason('');
-    } catch (error) {
-      console.error(error);
-      alert(config.error);
+      await refreshQueues();
     }
-  };
+  }
 
-  const handleApproveChallenge = async () => {
-    try {
-      await request(
-        `${process.env.NEXT_PUBLIC_API_URL}/admin/challenges/${selectedId}/approve`,
-        'POST',
-        { bonusPoints: 0 }
-      );
-      await fetchPendingChallenges();
-    } catch (error) {
-      console.error(error);
+  async function deleteBulk(reason) {
+    const count = selectedChallenges.length;
+    if (!count || !window.confirm(`Permanently delete ${count} selected challenge${count === 1 ? '' : 's'} and all associated scores, comments and write-ups?`)) return;
+    // The API only supports individual deletes. Keep failures selected for review.
+    const failed = [];
+    for (const id of selectedChallenges) {
+      const result = await post(encodeURIComponent(id) + '/deleteChallenge', {
+        reason: reason || 'Removed during moderation review',
+      });
+      if (!result.success) failed.push(id);
     }
-  };
-
-  const handleResyncLeaderboard = async () => {
-    try {
-      const response = await request(
-        `${process.env.NEXT_PUBLIC_API_URL}/admin/syncLeaderboard`,
-        'POST'
-      );
-      alert(response?.success ? 'Leaderboard resynced successfully!' : 'Failed to resync leaderboard.');
-    } catch (error) {
-      console.error(error);
-      alert('An error occurred while resyncing the leaderboard.');
-    }
-  };
-
-  const deleteBulk = async () => {
-    if (selectedChallenges.length === 0) {
-      alert('No challenges selected.');
-      return;
-    }
-    if (!confirm('Are you sure you want to delete the selected challenges?')) {
-      return;
-    }
-    try {
-      const response = await request(
-        `${process.env.NEXT_PUBLIC_API_URL}/admin/deleteChallenges`,
-        'POST',
-        { challengeIds: selectedChallenges }
-      );
-      if (response?.success) {
-        alert('Selected challenges deleted successfully!');
-        setSelectedChallenges([]);
-        await fetchPendingChallenges();
-      } else {
-        alert('Failed to delete selected challenges.');
-      }
-    } catch (error) {
-      console.error(error);
-      alert('An error occurred while deleting the selected challenges.');
-    }
-  };
+    setSelectedChallenges(failed);
+    setNotice(failed.length
+      ? { error: `Deleted ${count - failed.length} of ${count}. Review the remaining selections.` }
+      : { success: `Deleted ${count} challenge${count === 1 ? '' : 's'}.` });
+    await refreshQueues();
+  }
 
   return {
-    selectedChallenges,
-    selectedChallengeSet,
-    selectedId,
-    setSelectedId,
-    pendingChallenges,
-    challengeIsOpen,
-    setChallengeIsOpen,
-    reports,
-    selectedReport,
-    setSelectedReport,
-    reportIsOpen,
-    setReportIsOpen,
-    stats,
-    targetUsername,
-    setTargetUsername,
-    userReason,
-    setUserReason,
-    challengeId,
-    setChallengeId,
-    challengeReason,
-    setChallengeReason,
-    handleSelectChallenge,
-    runUserAction,
-    runChallengeAction,
-    handleApproveChallenge,
-    handleResyncLeaderboard,
-    deleteBulk,
+    queueState, refreshQueues, notice, dismiss: () => setNotice(null),
+    queues: {
+      selectedChallenges, selectedChallengeSet: new Set(selectedChallenges),
+      pendingChallenges, reports, onDeleteBulk: deleteBulk, onSelectChallenge: handleSelectChallenge,
+    },
+    actions: {
+      targetUsername, setTargetUsername, userReason, setUserReason, challengeId, setChallengeId,
+      challengeReason, setChallengeReason, onUserAction: runUserAction, onChallengeAction: runChallengeAction,
+      onResyncLeaderboard: async () => setNotice(await post('syncLeaderboard')),
+    },
   };
 }

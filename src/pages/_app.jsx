@@ -10,6 +10,7 @@ import { Analytics } from '@vercel/analytics/react';
 import { useEffect, useMemo, useState } from 'react';
 import { Context } from '../context';
 import request, { hydrateAuthSession } from '@/utils/request';
+import { usePageViews } from '@/utils/usePageViews';
 import SpookyOverlay from '@/components/halloween/SpookyOverlay';
 import { useHolidayTheme } from '@/components/holiday/useHolidayTheme';
 
@@ -38,6 +39,7 @@ export default function App({ Component, pageProps }) {
   const [profilePic, setProfilePic] = useState('');
   const [points, setPoints] = useState(0);
   const [loadingAccount, setLoadingAccount] = useState(true);
+  usePageViews(Boolean(username));
 
   const appState = useMemo(
     () => ({

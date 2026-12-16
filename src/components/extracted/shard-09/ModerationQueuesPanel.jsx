@@ -1,125 +1,204 @@
+import { useState } from 'react';
+import { CheckCircle2, ChevronRight, Flag, Puzzle, Search, Trash2 } from 'lucide-react';
 import { formatUtcDateTime, safeJsonParse } from '@/utils/formatters';
+import styles from './ModerationControls.module.css';
 
-const SEVERITY_ROW_CLASSES = {
-  HIGH: 'bg-red-900/20',
-  MEDIUM: 'bg-yellow-900/20',
-  LOW: 'bg-blue-900/20',
+const REPORT_LABELS = {
+  USER: 'User report', CHALLENGE: 'Challenge report', COMMENT: 'Comment report',
+  BUG: 'Bug report', FEATURE: 'Feature request',
 };
 
-const SEVERITY_BADGE_CLASSES = {
-  HIGH: 'bg-red-600 text-white',
-  MEDIUM: 'bg-yellow-600 text-white',
-  LOW: 'bg-blue-600 text-white',
-};
+function QueueSearch({ label, value, onChange }) {
+  return (
+    <label className={styles.search}>
+      <Search aria-hidden="true" size={16} />
+      <input
+        type="search"
+        value={value}
+        aria-label={label}
+        placeholder={label}
+        onChange={(event) => onChange(event.target.value)}
+      />
+    </label>
+  );
+}
+
+function EmptyQueue({ filtered, children }) {
+  const Icon = filtered ? Search : CheckCircle2;
+  return (
+    <div className={styles.empty} role="status">
+      <Icon aria-hidden="true" size={23} />
+      {filtered ? 'No matching items' : children}
+    </div>
+  );
+}
+
+function newestFirst(a, b) {
+  return new Date(b.createdAt || 0) - new Date(a.createdAt || 0);
+}
+
+function Submitted({ at }) {
+  const date = formatUtcDateTime(at);
+  return date ? <time dateTime={at}>{date} UTC</time> : null;
+}
+
+function DeleteSelection({ selected, hidden, onClear, onDelete }) {
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  async function remove() {
+    setBusy(true);
+    try {
+      await onDelete(reason.trim());
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className={styles.selection}>
+      <span aria-live="polite">{selected} selected{hidden > 0 ? ` · ${hidden} hidden by search` : ''}</span>
+      <button type="button" className={styles.clear} disabled={busy} onClick={onClear}>
+        Clear selection
+      </button>
+      <div className={styles.deleteControls}>
+        <input
+          aria-label="Bulk deletion reason"
+          placeholder="Reason for creators (optional)"
+          value={reason}
+          disabled={busy}
+          onChange={(event) => setReason(event.target.value)}
+        />
+        <button type="button" className={styles.danger} disabled={busy} onClick={remove}>
+          <Trash2 size={15} aria-hidden="true" />{busy ? 'Deleting…' : 'Delete selected'}
+        </button>
+      </div>
+    </div>
+  );
+}
 
 export function ModerationQueuesPanel({
-  pendingChallenges,
-  selectedChallenges,
+  pendingChallenges = [],
+  selectedChallenges = [],
   selectedChallengeSet,
   onSelectChallenge,
   onOpenChallenge,
   onDeleteBulk,
-  reports,
+  reports = [],
   onOpenReport,
 }) {
+  const [challengeSearch, setChallengeSearch] = useState('');
+  const [reportSearch, setReportSearch] = useState('');
+  const [severity, setSeverity] = useState('');
+  const query = challengeSearch.trim().toLowerCase();
+  const reportQuery = reportSearch.trim().toLowerCase();
+  const challenges = pendingChallenges.filter(({ title, creator, id }) =>
+    [title, creator, id].join(' ').toLowerCase().includes(query)
+  ).sort(newestFirst);
+  const visibleSelections = challenges.filter(({ id }) => selectedChallengeSet.has(id)).length;
+  const reportList = [...reports].sort(newestFirst).map((report) => {
+    const metadata = typeof report.metadata === 'string'
+      ? safeJsonParse(report.metadata, {}) : report.metadata;
+    const raw = report.severity || metadata?.severity;
+    const priority = typeof raw === 'string' ? raw.toUpperCase() : '';
+    const label = REPORT_LABELS[report.type] || 'Report';
+    return { report, priority, label };
+  }).filter(({ report, priority, label }) =>
+    (!severity || priority === severity) &&
+    [label, report.id, report.userId, report.desc].join(' ').toLowerCase().includes(reportQuery)
+  );
+
   return (
-    <div className="grid grid-cols-2 mt-4 gap-x-5 border border-neutral-700 px-4 py-4">
-      <div className="text-white text-xl">
-        <h2>Challenges Pending Approval</h2>
-        {selectedChallenges.length > 0 && (
-          <button
-            type="button"
-            className="ml-auto px-2 py-1 bg-red-600 text-sm text-white mt-2"
-            onClick={onDeleteBulk}
-          >
-            <i className="fa fa-trash mr-2" aria-hidden="true" />
-            Delete Selected
-          </button>
+    <div className={styles.grid}>
+      <section className={styles.panel}>
+        <h2 className={styles.heading}>
+          <Puzzle size={19} aria-hidden="true" />Pending challenges
+          <span className={styles.count}>{pendingChallenges.length}</span>
+        </h2>
+        {pendingChallenges.length > 0 && (
+          <div className={styles.toolbar}>
+            <QueueSearch label="Search by title, creator or ID" value={challengeSearch} onChange={setChallengeSearch} />
+          </div>
         )}
-        <div className="mt-2">
-          {pendingChallenges && pendingChallenges.length > 0 ? (
-            pendingChallenges.map((challenge) => (
-              <div
-                key={challenge.id}
-                className="bg-neutral-800 w-full mb-2 border border-neutral-700 hover:bg-neutral-700/50 px-2 py-1 flex items-center text-sm"
-              >
-                <input
-                  id={`select-challenge-${challenge.id}`}
-                  type="checkbox"
-                  aria-label={`Select ${challenge.title}`}
-                  checked={selectedChallengeSet.has(challenge.id)}
-                  onChange={() => onSelectChallenge(challenge.id)}
-                />
-                <button
-                  type="button"
-                  onClick={() => onOpenChallenge(challenge.id)}
-                  className="flex flex-grow items-center text-left cursor-pointer focus:outline-none"
-                >
-                  <span className="flex-grow text-lg text-left ml-4 font-medium">
-                    {challenge.title}
+        {selectedChallenges.length > 0 && (
+          <DeleteSelection
+            selected={selectedChallenges.length}
+            hidden={selectedChallenges.length - visibleSelections}
+            onClear={() => selectedChallenges.forEach((id) => onSelectChallenge(id))}
+            onDelete={onDeleteBulk}
+          />
+        )}
+        {challenges.length ? (
+          <ul className={styles.queue}>
+            {challenges.map((challenge) => (
+              <li key={challenge.id} className={styles.row}>
+                <label className={styles.checkbox}>
+                  <input
+                    id={`select-challenge-${challenge.id}`}
+                    type="checkbox"
+                    aria-label={`Select ${challenge.title || challenge.id}`}
+                    checked={selectedChallengeSet.has(challenge.id)}
+                    onChange={() => onSelectChallenge(challenge.id)}
+                  />
+                </label>
+                <button type="button" className={styles.open} onClick={() => onOpenChallenge(challenge.id)}>
+                  <span className={styles.summary}>
+                    <span className={styles.title}>{challenge.title || 'Untitled challenge'}</span>
+                    <span className={styles.meta}>
+                      <span>{challenge.creator || 'Anonymous'}</span>
+                      <Submitted at={challenge.createdAt} />
+                    </span>
                   </span>
-                  <span className="ml-auto text-right">
-                    <span className="block text-sm">
-                      Submitted by <span className="font-bold">{challenge.creator}</span>
+                  <ChevronRight aria-hidden="true" size={17} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <EmptyQueue filtered={pendingChallenges.length > 0}>No challenges awaiting approval</EmptyQueue>
+        )}
+      </section>
+      <section className={styles.panel}>
+        <h2 className={styles.heading}>
+          <Flag size={18} aria-hidden="true" />Submitted reports
+          <span className={styles.count}>{reports.length}</span>
+        </h2>
+        {reports.length > 0 && (
+          <div className={styles.toolbar}>
+            <QueueSearch label="Search reports" value={reportSearch} onChange={setReportSearch} />
+            <select aria-label="Filter reports by severity" value={severity} onChange={(event) => setSeverity(event.target.value)}>
+              <option value="">All severities</option>
+              <option value="CRITICAL">Critical</option>
+              <option value="HIGH">High</option>
+              <option value="MEDIUM">Medium</option>
+              <option value="LOW">Low</option>
+            </select>
+          </div>
+        )}
+        {reportList.length ? (
+          <ul className={styles.queue}>
+            {reportList.map(({ report, priority, label }) => (
+              <li key={report.id} className={styles.row}>
+                <button type="button" className={styles.open} onClick={() => onOpenReport(report)}>
+                  <span className={styles.summary}>
+                    <span className={styles.reportTitle}>
+                      <span className={styles.title}>{label}</span>
+                      {priority && <span className={styles.severity} data-level={priority}>{priority.toLowerCase()}</span>}
                     </span>
-                    <span className="block text-sm">
-                      {formatUtcDateTime(challenge.createdAt)}
+                    {report.desc && <span className={styles.description}>{report.desc}</span>}
+                    <span className={styles.meta}>
+                      <span>#{report.id}</span>
+                      <Submitted at={report.createdAt} />
                     </span>
                   </span>
+                  <ChevronRight aria-hidden="true" size={17} />
                 </button>
-              </div>
-            ))
-          ) : (
-            <p className="text-red-500">Nothing to show</p>
-          )}
-        </div>
-      </div>
-
-      <div className="text-white text-xl">
-        <h2>Submitted Reports</h2>
-        <div className="mt-2">
-          {reports && reports.length > 0 ? (
-            reports.map((report) => {
-              const metadata =
-                typeof report.metadata === 'string'
-                  ? safeJsonParse(report.metadata, {})
-                  : report.metadata || {};
-              const severity = metadata?.severity;
-              const rowBgClass = SEVERITY_ROW_CLASSES[severity] || 'bg-neutral-800';
-              const badgeClass =
-                SEVERITY_BADGE_CLASSES[severity] || 'bg-neutral-600 text-white';
-
-              return (
-                <button
-                  key={report.id}
-                  type="button"
-                  className={`w-full mb-2 border focus:bg-blue-900 focus:border-blue-500 border-neutral-700 hover:bg-neutral-700/50 cursor-pointer px-2 py-1 flex items-center text-sm text-left ${rowBgClass}`}
-                  onClick={() => onOpenReport(report)}
-                >
-                  <div className="flex-grow">
-                    <span className="text-sm text-left ml-4 block">
-                      {report.type} REPORT
-                      {severity && (
-                        <span className={`ml-2 px-2 py-0.5 rounded text-xs ${badgeClass}`}>
-                          {severity}
-                        </span>
-                      )}
-                    </span>
-                  </div>
-                  <div className="ml-auto text-right">
-                    <p className="text-sm">
-                      Reported by <span className="font-bold">{report.userId}</span>
-                    </p>
-                    <p className="text-sm">{formatUtcDateTime(report.createdAt)}</p>
-                  </div>
-                </button>
-              );
-            })
-          ) : (
-            <p className="text-red-500">No reports to show</p>
-          )}
-        </div>
-      </div>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <EmptyQueue filtered={reports.length > 0}>No submitted reports</EmptyQueue>
+        )}
+      </section>
     </div>
   );
 }

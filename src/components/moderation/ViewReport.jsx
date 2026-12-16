@@ -18,10 +18,14 @@ function getSeverityBadgeClass(severity) {
 }
 
 export default function ViewReport({ open, setOpen, report }) {
-  const metadata =
+  const raw =
     typeof report?.metadata === 'string'
       ? safeJsonParse(report.metadata, {})
       : report?.metadata || {};
+  const metadata = Object.fromEntries(
+    Object.entries(raw || {}).filter(([, value]) => typeof value === 'string')
+  );
+  if (report?.severity) metadata.severity = report.severity;
 
   return (
     <Transition.Root show={open} as={Fragment}>
@@ -49,7 +53,7 @@ export default function ViewReport({ open, setOpen, report }) {
               leaveFrom="opacity-100 translate-y-0 sm:scale-100"
               leaveTo="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <Dialog.Panel className="relative transform overflow-hidden rounded-lg bg-neutral-900 px-4 pb-4 pt-5 text-left shadow-xl transition-[opacity,transform] sm:my-8 sm:w-full sm:max-w-3xl sm:p-6">
+              <Dialog.Panel className="relative transform overflow-hidden rounded-lg bg-neutral-900 px-4 pb-4 pt-5 text-left [overflow-wrap:anywhere] shadow-xl transition-[opacity,transform] sm:my-8 sm:w-full sm:max-w-3xl sm:p-6">
                 <div>
                   <div className="mt-3 text-center sm:mt-5">
                     <Dialog.Title as="h3" className="text-2xl font-semibold leading-6 text-white">
@@ -62,11 +66,18 @@ export default function ViewReport({ open, setOpen, report }) {
                           <p>{report?.type}</p>
                         </div>
 
+                        {report?.userId && (
+                          <div>
+                            <h4 className="font-semibold">Reporter ID</h4>
+                            <p>{report.userId}</p>
+                          </div>
+                        )}
+
                         {metadata.reportedUserId && (
                           <div>
                             <h4 className="font-semibold">Reported User ID:</h4>
                             <Link
-                              href={`/users/${metadata.reportedUserId}`}
+                              href={`/users/${encodeURIComponent(metadata.reportedUserId)}`}
                               className="text-blue-400 hover:text-blue-300"
                               target="_blank"
                               rel="noopener noreferrer"

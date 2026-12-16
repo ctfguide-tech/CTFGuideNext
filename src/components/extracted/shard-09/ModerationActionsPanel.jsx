@@ -1,11 +1,68 @@
-const USER_ACTION_BUTTONS = [
-  { key: 'disableAccount', label: 'Disable Account', icon: 'fa-ban', colors: 'bg-red-600 hover:bg-red-500' },
-  { key: 'enableAccount', label: 'Enable Account', icon: 'fa-check', colors: 'bg-green-600 hover:bg-green-500' },
-  { key: 'warnUser', label: 'Warn User', icon: 'fa-exclamation-triangle', colors: 'bg-yellow-600 hover:bg-yellow-500' },
-  { key: 'resetPFP', label: 'Reset PFP', icon: 'fa-user-circle', colors: 'bg-blue-600 hover:bg-blue-500' },
-  { key: 'resetBanner', label: 'Reset Banner', icon: 'fa-image', colors: 'bg-blue-600 hover:bg-blue-500' },
-  { key: 'resetBio', label: 'Reset Bio', icon: 'fa-info-circle', colors: 'bg-blue-600 hover:bg-blue-500' },
+import { useState } from 'react';
+import { Dialog } from '@headlessui/react';
+import {
+  BadgeCheck, Ban, CircleUserRound, FileText, Image as ImageIcon,
+  ListOrdered, Puzzle, RefreshCw, ShieldAlert, Trash2, Undo2, UserRoundCog,
+} from 'lucide-react';
+import styles from './ModerationControls.module.css';
+
+const USER_ACTIONS = [
+  { key: 'warnUser', label: 'Warn user', icon: ShieldAlert, detail: 'The user will receive a warning.' },
+  { key: 'enableAccount', label: 'Enable account', icon: BadgeCheck, detail: 'This sets the account role to User.' },
+  { key: 'disableAccount', label: 'Disable account', icon: Ban, danger: true, detail: 'The user will lose access to their account.' },
+  { key: 'resetPFP', label: 'Reset photo', icon: CircleUserRound, detail: 'This removes the current profile photo.' },
+  { key: 'resetBanner', label: 'Reset banner', icon: ImageIcon, detail: 'This removes the current profile banner.' },
+  { key: 'resetBio', label: 'Reset bio', icon: FileText, detail: 'This clears the profile bio.' },
 ];
+
+const CHALLENGE_ACTIONS = [
+  { key: 'unapproveChallenge', label: 'Unapprove challenge', icon: Undo2, detail: 'The challenge will return to the approval queue.' },
+  { key: 'deleteChallenge', label: 'Delete challenge', icon: Trash2, danger: true, detail: 'This permanently deletes the challenge and its associated scores, write-ups and comments.' },
+];
+
+function ActionGroup({
+  heading, icon: Icon, target, setTarget, inputId, label, placeholder,
+  reason, setReason, reasonId, recipient, actions, onChoose,
+}) {
+  return (
+    <section className={styles.panel}>
+      <h2 className={styles.heading}><Icon aria-hidden="true" size={19} />{heading}</h2>
+      <div className={styles.fields}>
+        <label htmlFor={inputId}>{label}</label>
+        <input
+          id={inputId}
+          autoComplete="off"
+          spellCheck={false}
+          value={target}
+          onChange={(event) => setTarget(event.target.value)}
+          placeholder={placeholder}
+        />
+        <label htmlFor={reasonId}>Reason</label>
+        <textarea
+          id={reasonId}
+          rows={3}
+          value={reason}
+          onChange={(event) => setReason(event.target.value)}
+          placeholder={`Explain the action to the ${recipient}`}
+        />
+      </div>
+      <div className={styles.buttons}>
+        {actions.map(({ key, icon: ActionIcon, label: actionLabel, danger, detail }) => (
+          <button
+            type="button"
+            key={key}
+            className={danger ? styles.danger : styles.button}
+            disabled={!target.trim()}
+            onClick={() => onChoose({ key, label: actionLabel, detail, danger })}
+          >
+            <ActionIcon aria-hidden="true" size={16} />
+            {actionLabel}
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
 
 export function ModerationActionsPanel({
   targetUsername,
@@ -20,91 +77,100 @@ export function ModerationActionsPanel({
   onChallengeAction,
   onResyncLeaderboard,
 }) {
-  return (
-    <div className="grid grid-cols-2 gap-x-5 border border-neutral-700 px-4 py-4">
-      <div>
-        <h2 className="text-xl text-white mb-2">USER ACTIONS</h2>
-        <label htmlFor="usernameInput" className="sr-only">
-          Username
-        </label>
-        <input
-          type="text"
-          id="usernameInput"
-          value={targetUsername}
-          onChange={(e) => setTargetUsername(e.target.value)}
-          placeholder="Enter USERNAME"
-          className="mb-2 text-white bg-neutral-800 border-none w-full"
-        />
-        <label htmlFor="reasonInput" className="sr-only">
-          User action reason
-        </label>
-        <textarea
-          id="reasonInput"
-          value={userReason}
-          onChange={(e) => setUserReason(e.target.value)}
-          placeholder="Reason"
-          className="mb-2 text-white bg-neutral-800 border-none w-full"
-        />
-        <div className="grid grid-cols-3 gap-x-2">
-          {USER_ACTION_BUTTONS.map((btn) => (
-            <button
-              key={btn.key}
-              type="button"
-              className={`px-2 py-1 ${btn.colors} transition-colors duration-300 text-white mt-2`}
-              onClick={() => onUserAction(btn.key)}
-            >
-              <i className={`fa ${btn.icon} mr-2`} aria-hidden="true" />
-              {btn.label}
-            </button>
-          ))}
-        </div>
-      </div>
+  const [confirmation, setConfirmation] = useState(null);
+  const [busy, setBusy] = useState(false);
 
-      <div>
-        <h2 className="text-xl text-white mb-2">CHALLENGE ACTIONS</h2>
-        <label htmlFor="challengeIdInput" className="sr-only">
-          Challenge ID
-        </label>
-        <input
-          type="text"
-          id="challengeIdInput"
-          value={challengeId}
-          onChange={(e) => setChallengeId(e.target.value)}
-          placeholder="Enter CHALLENGE ID"
-          className="mb-2 text-white bg-neutral-800 border-none w-full"
-        />
-        <label htmlFor="challengeReasonInput" className="sr-only">
-          Challenge action reason
-        </label>
-        <textarea
-          id="challengeReasonInput"
-          value={challengeReason}
-          onChange={(e) => setChallengeReason(e.target.value)}
-          placeholder="Reason"
-          className="mb-2 text-white bg-neutral-800 border-none w-full"
-        />
+  function closeDialog() {
+    if (!busy) setConfirmation(null);
+  }
+
+  async function apply() {
+    if (!confirmation || busy) return;
+    setBusy(true);
+    try {
+      await confirmation.run();
+    } finally {
+      setBusy(false);
+      setConfirmation(null);
+    }
+  }
+
+  return (
+    <div className={styles.grid}>
+      <ActionGroup
+        heading="User actions"
+        icon={UserRoundCog}
+        label="Username"
+        inputId="usernameInput"
+        placeholder="Enter a username"
+        target={targetUsername}
+        setTarget={setTargetUsername}
+        reason={userReason}
+        setReason={setUserReason}
+        reasonId="reasonInput"
+        recipient="user"
+        actions={USER_ACTIONS}
+        onChoose={(action) => setConfirmation({
+          ...action, target: targetUsername, reason: userReason, run: () => onUserAction(action.key),
+        })}
+      />
+      <ActionGroup
+        heading="Challenge actions"
+        icon={Puzzle}
+        label="Challenge ID"
+        inputId="challengeIdInput"
+        placeholder="Enter a challenge ID"
+        target={challengeId}
+        setTarget={setChallengeId}
+        reason={challengeReason}
+        setReason={setChallengeReason}
+        reasonId="challengeReasonInput"
+        recipient="creator"
+        actions={CHALLENGE_ACTIONS}
+        onChoose={(action) => setConfirmation({
+          ...action, target: challengeId, reason: challengeReason, run: () => onChallengeAction(action.key),
+        })}
+      />
+      <section className={styles.maintenance}>
+        <div>
+          <h2 className={styles.heading}><ListOrdered size={19} aria-hidden="true" />Leaderboard</h2>
+          <p>Recalculate global rankings from current scores.</p>
+        </div>
         <button
           type="button"
-          className="ml-auto px-2 py-1 bg-red-600 text-white mt-2"
-          onClick={() => onChallengeAction('deleteChallenge')}
+          className={styles.button}
+          onClick={() => setConfirmation({
+            label: 'Resync leaderboard',
+            detail: 'Global rankings will update for all players.',
+            run: onResyncLeaderboard,
+          })}
         >
-          Delete Challenge
+          <RefreshCw size={16} aria-hidden="true" />
+          Resync leaderboard
         </button>
-        <button
-          type="button"
-          className="ml-2 px-2 py-1 bg-yellow-600 text-white mt-2"
-          onClick={() => onChallengeAction('unapproveChallenge')}
-        >
-          Unapprove Challenge
-        </button>
-        <button
-          type="button"
-          className="ml-2 px-2 py-1 bg-red-600 text-white mt-2"
-          onClick={onResyncLeaderboard}
-        >
-          Resync Leaderboard
-        </button>
-      </div>
+      </section>
+      <Dialog open={Boolean(confirmation)} onClose={closeDialog} className={styles.dialog}>
+        <div className={styles.overlay} aria-hidden="true" />
+        <div className={styles.dialogWrapper}>
+          <Dialog.Panel className={styles.dialogPanel}>
+            <Dialog.Title className={styles.heading}>{confirmation?.label}?</Dialog.Title>
+            {confirmation?.target && <p className={styles.target}>{confirmation.target}</p>}
+            <Dialog.Description>{confirmation?.detail}</Dialog.Description>
+            {confirmation?.reason?.trim() && <blockquote>{confirmation.reason}</blockquote>}
+            <div className={styles.confirm}>
+              <button type="button" disabled={busy} className={styles.button} onClick={closeDialog}>Cancel</button>
+              <button
+                type="button"
+                disabled={busy}
+                className={confirmation?.danger ? styles.danger : styles.primary}
+                onClick={apply}
+              >
+                {busy ? 'Applying…' : confirmation?.label}
+              </button>
+            </div>
+          </Dialog.Panel>
+        </div>
+      </Dialog>
     </div>
   );
 }

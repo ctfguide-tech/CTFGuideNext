@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { Disclosure, Transition } from '@headlessui/react';
-import { Cog6ToothIcon, UserCircleIcon, ArrowRightIcon } from '@heroicons/react/24/outline';
+import { ShieldCheckIcon, Cog6ToothIcon, UserCircleIcon, ArrowRightIcon } from '@heroicons/react/24/outline';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faSearch } from '@fortawesome/free-solid-svg-icons';
 import { UpgradeProLink } from '@/components/nav/UpgradeProLink';
@@ -88,6 +88,16 @@ export function NavMobileMenu({ open, panelRef, username, guestAllowed, role, on
               Settings
             </Disclosure.Button>
 
+            {role === 'ADMIN' && (
+              <Disclosure.Button
+                as={Link}
+                href="/moderation"
+                className="flex w-full items-center px-4 py-2 text-base font-medium text-gray-300 hover:bg-neutral-800 hover:text-white sm:px-6"
+              >
+                <ShieldCheckIcon className="mr-4 h-6 w-6" aria-hidden="true" />
+                Moderation
+              </Disclosure.Button>
+            )}
             <Disclosure.Button
               as="button"
               type="button"
