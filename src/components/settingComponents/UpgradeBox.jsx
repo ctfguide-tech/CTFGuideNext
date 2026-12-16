@@ -1,114 +1,53 @@
-import { useContext, useState } from 'react';
-import { m } from 'framer-motion';
+import { useState } from 'react';
 import { loadStripe } from '@stripe/stripe-js';
+import { ArrowRight } from 'lucide-react';
 import request from '@/utils/request';
-import { Context } from '@/context';
+import { PlanCard } from './FreeBox';
+import styles from './Settings.module.css';
 
-const STRIPE_KEY = process.env.NEXT_PUBLIC_APP_STRIPE_KEY;
-const subscriptionTypes = ['PRO_MONTHLY', 'PRO_YEARLY'];
+export default function UpgradeBox({ role }) {
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
 
-const PRO_FEATURES = [
-  'Access to challenge catalog',
-  'Up to 3 terminals at once',
-  'Longer terminal sessions',
-  'No ads',
-  'Custom banner images',
-  'PRO badge & Colored username',
-  'Access to upcoming beta features',
-];
-
-export default function UpgradeBox() {
-  const { role } = useContext(Context);
-  const [loading, setLoading] = useState(-1);
-
-  const redirectToCheckout = async (subIdx) => {
-    setLoading(subIdx);
+  async function redirectToCheckout() {
+    setLoading(true);
+    setError('');
     try {
-      const stripe = await loadStripe(STRIPE_KEY);
-      const subscriptionType = subscriptionTypes[subIdx];
-      const body = {
-        subType: subscriptionType,
-        quantity: 1,
-        operation: 'subscription',
-        data: {},
-      };
+      const stripe = await loadStripe(process.env.NEXT_PUBLIC_APP_STRIPE_KEY);
+      if (!stripe) throw new Error('Stripe unavailable');
 
-      const url = `${process.env.NEXT_PUBLIC_API_URL}/payments/stripe/create-checkout-session`;
-      const session = await request(url, 'POST', body);
+      const session = await request(
+        `${process.env.NEXT_PUBLIC_API_URL}/payments/stripe/create-checkout-session`,
+        'POST',
+        { subType: 'PRO_MONTHLY', quantity: 1, operation: 'subscription', data: {} }
+      );
+      if (!session?.sessionId) throw new Error('Missing checkout session');
 
-      if (!session || session.error) {
-        console.log('Creating the stripe session failed');
-        return;
-      }
-
-      const result = await stripe.redirectToCheckout({
-        sessionId: session.sessionId,
-      });
-
-      if (result.error) {
-        console.log(result.error.message);
-      }
-    } catch (error) {
-      console.log('INTERNAL SERVER ERROR');
-      console.log(error);
+      const result = await stripe.redirectToCheckout({ sessionId: session.sessionId });
+      if (result.error) throw result.error;
+    } catch {
+      setError('We couldn’t open checkout. Please try again.');
     } finally {
-      setLoading(-1);
+      setLoading(false);
     }
-  };
+  }
 
   return (
-    <div className="rounded-lg bg-neutral-800 shadow">
-      <div className="to-amber-00 w-full rounded-t-lg bg-gradient-to-br from-amber-600 via-yellow-400 via-65% to-amber-600 pb-4 text-center">
-        <h5 className="pt-8 text-xl font-medium text-white">Pro plan</h5>
-        <div className="text-white">
-          <span className="text-3xl font-semibold">$</span>
-          <span className="text-5xl font-extrabold tracking-tight">5</span>
-          <span className="ms-1 text-xl font-normal">/month</span>
-        </div>
-        <div className="mx-4 rounded-3xl bg-gray-600/75 py-1 text-sm text-white">
-          Yearly subscribers save extra
-        </div>
-      </div>
-
-      <ul className="my-4 space-y-5 px-8">
-        {PRO_FEATURES.map((feature) => (
-          <li key={feature} className="flex items-center">
-            <svg
-              className="h-4 w-4 flex-shrink-0 text-blue-600"
-              aria-hidden="true"
-              xmlns="http://www.w3.org/2000/svg"
-              fill="currentColor"
-              viewBox="0 0 20 20"
-            >
-              <path d="M10 .5a9.5 9.5 0 1 0 9.5 9.5A9.51 9.51 0 0 0 10 .5Zm3.707 8.207-4 4a1 1 0 0 1-1.414 0l-2-2a1 1 0 0 1 1.414-1.414L9 10.586l3.293-3.293a1 1 0 0 1 1.414 1.414Z" />
-            </svg>
-            <span className="ms-3 text-base font-normal leading-tight text-gray-500 dark:text-gray-400">
-              {feature}
-            </span>
-          </li>
-        ))}
-      </ul>
-      <div className="px-8 pb-8 pt-4">
-        {role === 'USER' ? (
-          <m.button
+    <PlanCard pro current={role === 'PRO'}>
+      {role === 'USER' && (
+        <>
+          <button
             type="button"
-            onClick={() => redirectToCheckout(0)}
-            disabled={loading !== -1}
-            className="text-md flex w-full justify-center rounded-lg bg-blue-600 py-2 text-center font-medium text-white"
-            whileHover={{
-              scale: 1.1,
-              boxShadow: '0px 0px 8px rgb(255, 255, 255)',
-            }}
-            transition={{ type: 'spring', stiffness: 100 }}
+            onClick={redirectToCheckout}
+            disabled={loading}
+            className={`${styles.primary} mt-6 w-full`}
           >
-            {loading !== -1 ? 'Redirecting...' : 'Subscribe'}
-          </m.button>
-        ) : role === 'PRO' ? (
-          <div className="text-md flex w-full justify-center rounded-lg bg-blue-600 py-2 text-center font-medium text-white">
-            Current plan
-          </div>
-        ) : null}
-      </div>
-    </div>
+            {loading ? 'Opening checkout…' : 'Upgrade to Pro'}
+            {!loading && <ArrowRight size={16} aria-hidden="true" />}
+          </button>
+          {error && <p role="alert" className="mt-3 text-sm text-red-300">{error}</p>}
+        </>
+      )}
+    </PlanCard>
   );
 }

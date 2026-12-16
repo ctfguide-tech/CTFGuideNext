@@ -37,6 +37,7 @@ export default function App({ Component, pageProps }) {
   const [accountType, setAccountType] = useState('');
   const [profilePic, setProfilePic] = useState('');
   const [points, setPoints] = useState(0);
+  const [loadingAccount, setLoadingAccount] = useState(true);
 
   const appState = useMemo(
     () => ({
@@ -50,8 +51,9 @@ export default function App({ Component, pageProps }) {
       setProfilePic,
       points,
       setPoints,
+      loadingAccount,
     }),
-    [role, accountType, username, profilePic, points]
+    [role, accountType, username, profilePic, points, loadingAccount]
   );
 
   useEffect(() => {
@@ -74,7 +76,9 @@ export default function App({ Component, pageProps }) {
       }
     }
 
-    fetchUser();
+    fetchUser().finally(() => {
+      if (!cancelled) setLoadingAccount(false);
+    });
     return () => {
       cancelled = true;
       controller.abort();

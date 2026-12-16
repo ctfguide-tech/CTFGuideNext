@@ -21,7 +21,7 @@ export function StandardNav({
   animatedPoints,
   isPointsAnimating: propIsPointsAnimating,
 }) {
-  const { role, points } = useContext(Context);
+  const { role, points, profilePic, username: accountUsername } = useContext(Context);
   const displayPoints = animatedPoints !== undefined ? animatedPoints : points;
   const isPointsAnimating = propIsPointsAnimating !== undefined ? propIsPointsAnimating : false;
 
@@ -157,8 +157,8 @@ export function StandardNav({
                     displayPoints={displayPoints}
                     isPointsAnimating={isPointsAnimating}
                     notificationData={notificationData}
-                    username={username}
-                    pfp={pfp}
+                    username={accountUsername || username}
+                    pfp={profilePic || pfp}
                     onOpenAllNotifications={() => setShowAllNotifications(true)}
                     onOpenUserPopover={() => setIsPopoverOpen(true)}
                     onClosePopover={() => setIsPopoverOpen(false)}

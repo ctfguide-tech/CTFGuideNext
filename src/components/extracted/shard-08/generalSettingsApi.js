@@ -1,45 +1,32 @@
 import getCroppedImg from '@/components/cropImage';
-import { getCookie, hydrateAuthSession } from '@/utils/request';
+import request, { fetchJson } from '@/utils/request';
 
-export const DEFAULT_BANNER_URL =
-  'https://images.unsplash.com/photo-1633259584604-afdc243122ea?ixlib=rb-4.0.3&ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&auto=format&fit=crop&w=1770&q=80';
-
-export async function uploadCroppedAsset({
-  sourceUrl,
-  cropPixels,
-  rotationDeg,
-  fieldName,
-  fileName,
-  endpoint,
-}) {
-  const croppedBlobUrl = await getCroppedImg(sourceUrl, cropPixels, rotationDeg);
-  if (!croppedBlobUrl) return false;
+export async function uploadCroppedAsset({ source, pixels, username, banner, currentImage }) {
+  const cropped = await getCroppedImg(source, pixels);
+  if (!cropped) return null;
 
   try {
-    const response = await fetch(croppedBlobUrl);
-    if (!response.ok) {
-      throw new Error(`Failed to read cropped asset (${response.status})`);
-    }
-    const blob = await response.blob();
-    const file = new File([blob], fileName, { type: 'image/png' });
+    const image = await fetch(cropped);
+    if (!image.ok) return null;
 
-    const formData = new FormData();
-    formData.append(fieldName, file);
+    const body = new FormData();
+    body.append(banner ? 'banner' : 'profilePic', await image.blob(), banner ? 'banner.jpg' : 'avatar.jpg');
 
-    const token = (await hydrateAuthSession()) || getCookie();
-    const uploadResponse = await fetch(endpoint, {
+    const api = process.env.NEXT_PUBLIC_API_URL;
+    const endpoint = banner ? 'updateBanner' : 'updatePfp';
+    const result = await fetchJson(`${api}/users/${encodeURIComponent(username)}/${endpoint}`, {
       method: 'POST',
-      credentials: 'include',
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-      body: formData,
+      includeAuth: true,
+      body,
     });
-    if (!uploadResponse.ok) {
-      throw new Error(`Failed to upload asset (${uploadResponse.status})`);
-    }
+    if (!result.ok || !result.data?.success) return null;
+    if (result.data.imageUrl) return result.data.imageUrl;
 
-    const result = await uploadResponse.json();
-    return Boolean(result?.success);
+    // Some avatar uploads respond without a URL. Verify the account before reporting success.
+    const account = await request(`${api}/account`, 'GET');
+    const url = banner ? account?.bannerImage : account?.profileImage;
+    return url !== currentImage ? url : null;
   } finally {
-    URL.revokeObjectURL(croppedBlobUrl);
+    URL.revokeObjectURL(cropped);
   }
 }
