@@ -8,7 +8,7 @@ const groups = {
   dashboard: ['/dashboard', '/dashboard/badges', '/dashboard/likes', '/dashboard/my-challenges'],
   practice: ['/practice', '/practice/explore', '/practice/getting-started', '/practice/hub', '/practice/problems'],
   challenges: ['/challenges/[...id]'],
-  learn: ['/learn/modules', '/learn/[lessonId]', '/tutorials/welcome-to-ctfguide'],
+  learn: ['/learn/modules', '/learn/paths/[pathId]', '/learn/lessons/[id]', '/learn/[lessonId]', '/tutorials/welcome-to-ctfguide'],
   guides: ['/guides', '/guides/about', '/guides/create', '/guides/solve'],
   leaderboards: ['/leaderboards'],
   competitions: ['/competitions'],

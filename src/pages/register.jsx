@@ -1,3 +1,5 @@
+import { lessonDestination } from '@/utils/lessonReturn';
+import { useRouter } from 'next/router';
 import Link from 'next/link';
 import { useState } from 'react';
 import { OnboardingFlow } from '@/components/onboarding/OnboardingFlow';
@@ -16,6 +18,7 @@ export default function Register() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
+  const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [onboarding, setOnboarding] = useState(null);
@@ -121,7 +124,7 @@ export default function Register() {
           </>
         ) : (
           <>
-            Already have an account? <Link href="/login">Sign in</Link>
+            Already have an account? <Link href={lessonDestination(router.query.lesson, '/login')}>Sign in</Link>
           </>
         )
       }

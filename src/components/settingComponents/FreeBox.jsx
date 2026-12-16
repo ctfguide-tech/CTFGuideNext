@@ -2,6 +2,7 @@ import { Check, CircleCheck, Crown, Layers, Minus } from 'lucide-react';
 import styles from './Settings.module.css';
 
 const FEATURES = [
+  { label: 'All Premium modules and AI lessons', standard: 'Free modules and selected AI lessons' },
   { label: 'Access to the challenge catalog' },
   { label: 'Up to 3 terminals at once', standard: '1 terminal at a time' },
   { label: 'No ads', standard: 'Limited ads' },

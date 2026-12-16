@@ -1,3 +1,4 @@
+import { lessonDestination } from '@/utils/lessonReturn';
 import { useContext, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
@@ -98,7 +99,7 @@ export function OnboardingFlow({
               form: (
                 <>
                   This email already has an account.{' '}
-                  <Link href="/login" onClick={onChangeAccount}>
+                  <Link href={lessonDestination(router.query.lesson, '/login')} onClick={onChangeAccount}>
                     Sign in
                   </Link>
                 </>
@@ -132,7 +133,7 @@ export function OnboardingFlow({
       } catch {
         // The HttpOnly session works even if local storage is unavailable.
       }
-      await router.replace('/dashboard');
+      await router.replace(lessonDestination(router.query.lesson));
     } catch {
       if (session) setCreated(session);
       setErrors({ form: 'Check your connection and try again.' });
@@ -201,7 +202,7 @@ export function OnboardingFlow({
           </button>
         )}
         {created && (
-          <Link className={s.login} href="/login" onClick={onChangeAccount}>
+          <Link className={s.login} href={lessonDestination(router.query.lesson, '/login')} onClick={onChangeAccount}>
             Go to sign in
           </Link>
         )}

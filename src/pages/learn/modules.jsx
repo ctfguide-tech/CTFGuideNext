@@ -1,237 +1,363 @@
-import React, { useState, useEffect } from 'react';
-import { StandardNav } from '../../components/StandardNav';
-import ModuleLayout from '../../components/learn/modules/ModuleLayout';
-import { Footer } from '../../components/Footer';
-import request from '@/utils/request';
-import { m } from 'framer-motion';
-import { Map, Trophy } from 'lucide-react';
+import { useState } from 'react';
+import { useRouter } from 'next/router';
+import Link from 'next/link';
+import {
+  ArrowRight,
+  ArrowUpRight,
+  Check,
+  ChevronRight,
+  Crown,
+  Search,
+  Sparkles,
+  LockKeyhole,
+  BookOpen,
+} from 'lucide-react';
+import {
+  Access,
+  AiLabel,
+  AccountPrompt,
+  PathMeta,
+  Progress,
+  Shell,
+  Status,
+} from '@/components/learn/academy/Shared';
+import {
+  allLessons,
+  duration,
+  pathUrl,
+  lessonUrl,
+  progress,
+  useCatalog,
+  useResource,
+} from '@/components/learn/academy/learning';
+import PathArt, { palette } from '@/components/learn/academy/PathArt';
+import s from '@/components/learn/academy/Learn.module.css';
 
-function getRankDetails(completedModules) {
-  if (completedModules >= 10) {
-    return { rank: 'Master', rankLevel: 4, nextRank: 'Master', modulesToNextRank: 0 };
-  }
-  if (completedModules >= 7) {
-    return {
-      rank: 'Expert',
-      rankLevel: 3,
-      nextRank: 'Master',
-      modulesToNextRank: 10 - completedModules,
-    };
-  }
-  if (completedModules >= 4) {
-    return {
-      rank: 'Novice',
-      rankLevel: 2,
-      nextRank: 'Expert',
-      modulesToNextRank: 7 - completedModules,
-    };
-  }
-  return {
-    rank: 'Apprentice',
-    rankLevel: 1,
-    nextRank: 'Novice',
-    modulesToNextRank: 4 - completedModules,
-  };
+function Paths({ catalog }) {
+  const { paths, lastCompleted } = catalog;
+  const started =
+    paths.find(
+      (p) =>
+        allLessons(p).some((l) => l.id === lastCompleted) &&
+        progress(p, catalog).next,
+    ) ||
+    paths.find((p) => {
+      const track = progress(p, catalog);
+      return track.done > 0 && track.next;
+    });
+  const featured =
+    started || paths.find((p) => p.id === 'ai-cyber-master') || paths[0];
+  const { next, done, finished } = progress(featured, catalog);
+  return (
+    <>
+      <section className={s.feature} style={palette(featured.id)}>
+        <div className={s.featureBody}>
+          <div className={s.eyebrow}>
+            {started ? 'Continue learning' : 'Featured path'}
+          </div>
+          <h2>{featured.title}</h2>
+          <p>{started ? 'Up next · ' + next.title : featured.description}</p>
+          <PathMeta path={featured} />
+          <div className={s.actions}>
+            <Link
+              className={s.primary}
+              href={next ? lessonUrl(next) : pathUrl(featured)}
+            >
+              {started
+                ? 'Continue lesson'
+                : finished
+                  ? 'Review path'
+                  : next
+                    ? 'Start learning'
+                    : 'See Premium lessons'}{' '}
+              <ArrowRight size={17} />
+            </Link>
+            {next && (
+              <Link className={s.quiet} href={pathUrl(featured)}>
+                View path <ChevronRight size={16} />
+              </Link>
+            )}
+          </div>
+          {done > 0 && (
+            <Progress done={done} total={allLessons(featured).length} />
+          )}
+        </div>
+        <div className={s.featureArt}>
+          <PathArt id={featured.id} />
+        </div>
+      </section>
+      <div className={s.sectionHead}>
+        <h2>Explore paths</h2>
+      </div>
+      <div className={s.cards}>
+        {paths
+          .filter((p) => p !== featured)
+          .map((path) => {
+            const track = progress(path, catalog);
+            return (
+              <Link
+                key={path.id}
+                className={s.card}
+                href={pathUrl(path)}
+                style={palette(path.id)}
+              >
+                <div className={s.art}>
+                  <PathArt id={path.id} />
+                </div>
+                <div className={s.cardBody}>
+                  <div className={s.level}>
+                    {path.level}
+                    {path.modules.every((unit) => !unit.premium) && (
+                      <span>Entirely free</span>
+                    )}
+                  </div>
+                  <h3>
+                    {path.title} <ArrowUpRight size={17} aria-hidden />
+                  </h3>
+                  <p>{path.description}</p>
+                  <PathMeta path={path} />
+                  {track.done > 0 && <Progress {...track} />}
+                </div>
+              </Link>
+            );
+          })}
+      </div>
+    </>
+  );
 }
 
-const ModulesPage = () => {
-  const [modules, setModules] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [showBetaModal, setShowBetaModal] = useState(false);
-  const [stats, setStats] = useState({
-    completedModules: 0,
-    totalModules: 0,
-    rank: 'Apprentice',
-    rankLevel: 1,
-    nextRank: 'Novice',
-    modulesToNextRank: 0,
+function Modules({ catalog }) {
+  const [filter, setFilter] = useState('All');
+  const [search, setSearch] = useState('');
+  const text = search.trim().toLowerCase();
+  const modules = catalog.paths.flatMap((path) =>
+    path.modules.map((unit) => ({ path, unit })),
+  );
+  const results = modules.filter(({ path, unit }) => {
+    const ai = unit.lessons.some((lesson) => lesson.hasAI);
+    if (
+      (filter === 'Free' && unit.premium) ||
+      (filter === 'Premium' && !unit.premium) ||
+      (filter === 'AI labs' && !ai)
+    )
+      return false;
+    return [
+      path.title,
+      unit.title,
+      unit.description,
+      ...unit.lessons.map((l) => l.title),
+    ]
+      .join(' ')
+      .toLowerCase()
+      .includes(text);
   });
-
-  useEffect(() => {
-    const betaModalDismissed = localStorage.getItem('betaModalDismissed');
-    if (!betaModalDismissed) {
-      setShowBetaModal(true);
-    }
-  }, []);
-
-  const handleCloseBetaModal = () => {
-    setShowBetaModal(false);
-    localStorage.setItem('betaModalDismissed', 'true');
-  };
-
-  useEffect(() => {
-    let cancelled = false;
-    const controller = new AbortController();
-
-    const fetchModules = async () => {
-      try {
-        const response = await request(
-          `${process.env.NEXT_PUBLIC_API_URL}/lessons/published`,
-          'GET',
-          null,
-          { signal: controller.signal }
-        );
-        if (cancelled) return;
-
-        if (response && response.lessons) {
-          setModules(response.lessons);
-
-          const completedModules = response.lessons.filter(
-            (lesson) =>
-              lesson.progress &&
-              lesson.progress.length > 0 &&
-              lesson.progress[0].percentage === 100
-          ).length;
-
-          const rankDetails = getRankDetails(completedModules);
-
-          setStats({
-            completedModules,
-            totalModules: response.stats?.totalModules ?? 0,
-            ...rankDetails,
-          });
-        }
-      } catch (error) {
-        if (!cancelled && error?.name !== 'AbortError') {
-          console.error('Error fetching modules:', error);
-        }
-      } finally {
-        if (!cancelled) {
-          setLoading(false);
-        }
-      }
-    };
-
-    fetchModules();
-
-    return () => {
-      cancelled = true;
-      controller.abort();
-    };
-  }, []);
-
-  const completionPercentage =
-    stats.totalModules > 0
-      ? Math.round((stats.completedModules / stats.totalModules) * 100)
-      : 0;
-
   return (
-    <div className="min-h-screen bg-neutral-900">
-      <StandardNav />
-
-      {showBetaModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex justify-center items-center z-50">
-          <div className="p-6 rounded-lg shadow-lg bg-neutral-900 text-white">
-            <h2 className="text-xl font-bold mb-4">Beta Feature</h2>
-            <p>This feature is heavily in development and is currently in beta.</p>
+    <>
+      <div className={s.tools}>
+        <label className={s.search}>
+          <Search size={18} />
+          <input
+            type="search"
+            aria-label="Search modules and lessons"
+            placeholder="Search modules and lessons"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </label>
+        <div className={s.filters} role="group" aria-label="Filter modules">
+          {['All', 'Free', 'Premium', 'AI labs'].map((label) => (
             <button
-              type="button"
-              className="mt-4 px-4 py-2 bg-blue-500 text-white rounded"
-              onClick={handleCloseBetaModal}
+              key={label}
+              aria-pressed={filter === label}
+              onClick={() => setFilter(label)}
             >
-              Close
+              {label === 'Premium' && <Crown size={14} />}
+              {label === 'AI labs' && <Sparkles size={14} />}
+              {label}
             </button>
-          </div>
+          ))}
+        </div>
+      </div>
+      <p className={s.resultCount} aria-live="polite">
+        {results.length} {results.length === 1 ? 'module' : 'modules'}
+      </p>
+      {!results.length && (
+        <div className={s.notice}>
+          <h2>No matching modules</h2>
+          <button
+            className={s.button}
+            onClick={() => {
+              setSearch('');
+              setFilter('All');
+            }}
+          >
+            Clear search and filters
+          </button>
         </div>
       )}
-
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {loading ? (
-          <div className="flex justify-center items-center h-64">
-            <div className="text-white text-center">
-              <h1 className="text-4xl font-bold">Loading...</h1>
-              <p className="text-gray-400">This may take a few seconds.</p>
-            </div>
-          </div>
-        ) : (
-          <>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
-              <div className="relative">
-                <m.div
-                  whileHover={{ scale: 1.02 }}
-                  className="h-[180px] bg-gradient-to-br from-neutral-700/10 to-neutral-800 p-6 border-l-4 shadow-md border-purple-500/10 relative overflow-hidden"
-                >
-                  <m.div layout className="relative z-0">
-                    <div className="flex items-center space-x-4 mt-2">
-                      <div className="bg-purple-500/10 p-3 rounded-lg">
-                        <i className="fas fa-book-open text-2xl text-purple-400" aria-hidden="true" />
-                      </div>
-                      <div>
-                        <h3 className="text-gray-400 text-sm font-medium mb-1">
-                          Modules Completed
-                        </h3>
-                        <div className="flex items-center space-x-2">
-                          <p className="text-3xl font-bold text-white">{stats.completedModules}</p>
-                          <span className="text-gray-400 text-sm">/{stats.totalModules}</span>
-                          <span className="text-purple-400 text-sm ml-2">
-                            ({completionPercentage}%)
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                    <div className="relative z-10 mt-4 bg-[#1c1c1c]/50 rounded-full h-2">
-                      <div
-                        className="bg-purple-500 h-2 rounded-full"
-                        style={{
-                          width: `${
-                            stats.totalModules > 0
-                              ? (stats.completedModules / stats.totalModules) * 100
-                              : 0
-                          }%`,
-                        }}
-                      />
-                    </div>
-                  </m.div>
-
-                  <div
-                    className="opacity-40 absolute right-10 bottom-0 top-4 transform translate-x-1/4 translate-y-1/4"
-                    aria-hidden="true"
-                  >
-                    <Map size={160} strokeWidth={1} className="text-purple-500" />
-                  </div>
-                </m.div>
+      <div className={s.list}>
+        {results.map(({ path, unit }) => {
+          const count = unit.lessons.filter((l) =>
+            catalog.completed.includes(l.id),
+          ).length;
+          const match =
+            text &&
+            unit.lessons.find((l) => l.title.toLowerCase().includes(text));
+          return (
+            <Link
+              className={s.moduleRow}
+              key={unit.id}
+              href={pathUrl(path) + '?module=' + unit.id}
+              style={palette(path.id)}
+            >
+              <div className={s.thumb}>
+                <PathArt id={path.id} />
               </div>
-
-              <div className="relative">
-                <m.div
-                  whileHover={{ scale: 1.02 }}
-                  className="h-[180px] bg-gradient-to-br from-neutral-700/10 to-neutral-800 p-6 border-l-4 shadow-md border-indigo-500/10 relative overflow-hidden"
-                >
-                  <div className="flex items-center space-x-4 mt-2">
-                    <div className="bg-indigo-500/10 p-3 rounded-lg">
-                      <i className="fas fa-crown text-2xl text-indigo-400" aria-hidden="true" />
-                    </div>
-                    <div>
-                      <h3 className="text-gray-400 text-sm font-medium mb-1">Current Rank</h3>
-                      <div className="flex items-center">
-                        <p className="text-3xl font-bold text-white">{stats.rank}</p>
-                        <span className="ml-2 px-2 py-1 text-xs font-medium bg-indigo-500/10 text-indigo-400 rounded-full">
-                          Level {stats.rankLevel}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                  <p className="mt-4 text-sm text-gray-400">
-                    Next rank: <span className="text-indigo-400">{stats.nextRank}</span>
-                    {stats.modulesToNextRank > 0 && ` (${stats.modulesToNextRank} modules to go)`}
-                  </p>
-
-                  <div
-                    className="opacity-40 absolute right-10 bottom-0 top-4 transform translate-x-1/4 translate-y-1/4"
-                    aria-hidden="true"
-                  >
-                    <Trophy size={160} strokeWidth={1} className="text-indigo-500" />
-                  </div>
-                </m.div>
+              <div className={s.grow}>
+                <div className={s.level}>{path.title}</div>
+                <h3>{unit.title}</h3>
+                <p>
+                  {match
+                    ? 'Matching lesson · ' + match.title
+                    : unit.description}
+                </p>
+                <div className={s.meta}>
+                  <span>
+                    {count ? count + ' of ' : ''}
+                    {unit.lessons.length} lessons
+                    {count === unit.lessons.length && <Check size={15} />}
+                  </span>
+                  <span>{duration(unit.lessons)}</span>
+                  {unit.lessons.some((l) => l.hasAI) && <AiLabel />}
+                </div>
               </div>
-            </div>
-            <ModuleLayout modules={modules} />
-          </>
+              <Access
+                premium={unit.premium}
+                locked={unit.premium && !catalog.isPremium}
+              />
+              <ChevronRight size={18} aria-hidden />
+            </Link>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
+function Community({ guest }) {
+  const state = useResource(guest ? null : '/lessons/published');
+  if (guest) return <AccountPrompt guest />;
+  return (
+    <Status state={state}>
+      <div className={s.sectionHead}>
+        <h2>Community modules</h2>
+        <Link href="/create/learn/editor?new=1" className={s.textLink}>
+          Create a module <ArrowUpRight size={16} />
+        </Link>
+      </div>
+      {!state.data?.lessons?.length && (
+        <p className={s.notice}>
+          No community modules have been published yet.
+        </p>
+      )}
+      <div className={s.list}>
+        {state.data?.lessons?.map((item) => {
+          const current = item.progress?.[0] || {};
+          return (
+            <Link
+              className={s.moduleRow}
+              key={item.id}
+              href={
+                '/learn/' +
+                item.id +
+                '?page=' +
+                ((current.currentPage || 0) + 1)
+              }
+            >
+              <BookOpen className={s.blue} size={24} />
+              <div className={s.grow}>
+                <h3>{item.title}</h3>
+                <p>{item.description}</p>
+                <div className={s.meta}>
+                  {item.createdBy?.username || item.author || 'CTFGuide'} ·{' '}
+                  {current.percentage || 0}% complete
+                </div>
+              </div>
+              <ChevronRight size={18} aria-hidden />
+            </Link>
+          );
+        })}
+      </div>
+    </Status>
+  );
+}
+
+export default function ModulesPage() {
+  const { query } = useRouter();
+  const state = useCatalog();
+  const { data, guest } = state;
+  const view = ['modules', 'community'].includes(query.view)
+    ? query.view
+    : 'paths';
+  const lessons = data?.paths.flatMap(allLessons);
+  return (
+    <Shell title="Learn cybersecurity">
+      <div className={s.heading}>
+        <div>
+          <h1>Learn</h1>
+          <p>
+            Build cybersecurity skills through guided lessons and hands-on labs.
+          </p>
+        </div>
+        {data && !guest && data.completed.length > 0 && (
+          <Progress done={data.completed.length} total={lessons.length} />
+        )}
+        {guest && data && (
+          <Link className={s.button} href="/login">
+            Sign in to save progress <ArrowRight size={16} />
+          </Link>
         )}
       </div>
-      <Footer />
-    </div>
+      <nav className={s.tabs} aria-label="Learning library">
+        {[
+          ['paths', 'Learning paths'],
+          ['modules', 'Modules'],
+          ['community', 'Community'],
+        ].map(([key, label]) => (
+          <Link
+            key={key}
+            href={'/learn/modules' + (key === 'paths' ? '' : '?view=' + key)}
+            aria-current={view === key ? 'page' : undefined}
+            scroll={false}
+          >
+            {label}
+          </Link>
+        ))}
+      </nav>
+      <Status state={state}>
+        {view === 'community' ? (
+          <Community guest={guest} />
+        ) : view === 'modules' ? (
+          <Modules catalog={data} />
+        ) : (
+          <Paths catalog={data} />
+        )}
+        {data && !data.isPremium && view !== 'community' && (
+          <div className={s.upgrade}>
+            <LockKeyhole size={19} className={s.gold} />
+            <span>
+              Start every path for free. Unlock all {lessons.length} lessons
+              with CTFGuide Premium.
+            </span>
+            <Link
+              className={s.textLink}
+              href={guest ? '/register' : '/settings/billing'}
+            >
+              {guest ? 'Get started' : 'View plan'} <ArrowRight size={16} />
+            </Link>
+          </div>
+        )}
+      </Status>
+    </Shell>
   );
-};
-
-export default ModulesPage;
+}

@@ -88,6 +88,7 @@ function redirectOnUnauthorized() {
   const isChallengePage = CHALLENGE_PATH_REGEX.test(path);
   if (
     !PUBLIC_PATHS.includes(path) &&
+    !path.startsWith('/learn/') &&
     !path.startsWith('/forgot-password') &&
     !isChallengePage
   ) {

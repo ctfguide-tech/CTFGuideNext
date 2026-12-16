@@ -1,199 +1,104 @@
 import Head from 'next/head';
+import Link from 'next/link';
+import { useState } from 'react';
+import { ArrowRight, Check } from 'lucide-react';
 import { StandardNav } from '@/components/StandardNav';
 import { Footer } from '@/components/Footer';
-import { useState } from 'react';
+import { openProCheckout } from '@/utils/proCheckout';
+import { useProPlan } from '@/utils/useProPlan';
+import s from '@/components/learn/academy/Learn.module.css';
 
-import { ToastContainer, toast } from 'react-toastify';
-import 'react-toastify/dist/ReactToastify.css';
+const plans = [
+  { type: 'PRO_MONTHLY', label: 'Monthly', price: '$5', interval: 'month' },
+  { type: 'PRO_YEARLY', label: 'Yearly', price: '$55', interval: 'year' },
+];
 
-import request from '@/utils/request';
-
-import { loadStripe } from '@stripe/stripe-js';
-const STRIPE_KEY = process.env.NEXT_PUBLIC_APP_STRIPE_KEY;
-
-const subscriptionTypes = ['CTFGuidePro', 'CTFGuideProYearly'];
 export default function Subscribe() {
-  const [loading, setLoading] = useState(-1);
+  const [loading, setLoading] = useState('');
+  const [error, setError] = useState('');
+  const { plan } = useProPlan();
 
-  const redirectToCheckout = async (subIdx) => {
-    setLoading(subIdx);
+  async function subscribe(type) {
+    setLoading(type);
+    setError('');
     try {
-      const stripe = await loadStripe(STRIPE_KEY);
-      const subscriptionType = subscriptionTypes[subIdx];
-      const body = {
-        subType: subscriptionType,
-        quantity: 1,
-        operation: 'subscription',
-        data: {},
-      }
-      const url = `${process.env.NEXT_PUBLIC_API_URL}/payments/stripe/create-checkout-session`;
-      const session = await request(url, 'POST', body);
-
-      if (session.error) {
-        toast.error('Payment session failed');
-        console.log('Creating the stripe session failed');
-        return;
-      }
-
-      const result = await stripe.redirectToCheckout({
-        sessionId: session.sessionId,
-      });
-
-      if (result.error) {
-        toast.error(result.error.message);
-        console.log(result.error.message);
-      }
-    } catch (error) {
-      toast.error('Internal Error on our end please try again later');
+      await openProCheckout(type);
+    } catch {
+      setError('We couldn’t open checkout. Please try again.');
+    } finally {
+      setLoading('');
     }
-    setLoading(-1);
-  };
+  }
 
   return (
-    <>
+    <div className={s.shell}>
       <Head>
-        <title>Subscribe - CTFGuide</title>
-        <meta
-          name="description"
-          content="Cybersecurity made easy for everyone"
-        />
-        <style>
-          @import
-          url(&apos;https://fonts.googleapis.com/css2?family=Poppins&display=swap&apos;);
-        </style>
+        <title>CTFGuide Pro | Subscribe</title>
       </Head>
       <StandardNav />
-      <div className="mx-auto max-w-6xl py-9 text-white">
-        <h1 className="text-center text-5xl font-bold">
-          CTFGuide <span className="text-blue-600">Pro</span>
-        </h1>
-        <h2 className="text-center text-xl font-semibold">
-          Get started with a CTFGuide Pro subscription that works for you.
-        </h2>
-      </div>
-      <div className="mx-auto grid max-w-6xl grid-cols-2 grid-rows-1 gap-4">
-        <div className="mb-2 rounded border-2 border-blue-600 bg-neutral-800/50 px-3 py-3 text-white">
-          <h1 className="text-center text-2xl font-bold">
-            CTFGuide Pro Monthly
-          </h1>
-          <h2 className="text-center text-lg ">
-            • Unlimited CTFGuide AI tutor usage
-          </h2>
-          <h2 className="text-center text-lg ">
-            • Up to 3 terminals at once
-          </h2>
-          <h2 className="text-center text-lg ">• Custom profile banners</h2>
-          <h2 className="text-center text-lg ">
-            • Blue name colors on comments, profile page, etc
-          </h2>
-          <h2 className="text-center text-lg ">
-            • A cool badge on your profile to show your support!
-          </h2>
-          <h2 className="pl-4 pt-8">
-            <span className="text-left text-2xl font-bold">Billed: $4.99</span>
-            <span className="text-left text-lg text-slate-400">/mo</span>
-          </h2>
-          <h2 className="pl-4">
-            <span className="text-left text-lg text-slate-400">
-              Prices are marked in USD
-            </span>
-          </h2>
-          <div className="pt-4">
-            <button
-              type="submit"
-              disabled={loading !== -1}
-              onClick={() => redirectToCheckout(0)}
-              className="flex w-full justify-center rounded-md border border-transparent bg-blue-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
-            >
-              {loading === 0 ? 'Redirecting...' : 'Subscribe'}
-            </button>
-          </div>
-        </div>
-
-        <div className="mb-2 rounded border-2 border-yellow-600 bg-neutral-800/50 px-3 py-3 text-white">
-          <h1 className="pr-5 text-center text-2xl font-bold">
-            CTFGuide Pro Yearly
-          </h1>
-          <h2 className="text-center text-lg ">
-            • Everything that Monthly gives
-          </h2>
-          <h2 className="text-center text-lg ">
-            • Gold name colors on comments, profile page, etc
-          </h2>
-          <h2 className="text-center text-lg ">
-            • A <span className="text-yellow-600">even cooler</span> badge on
-            your profile to show your support!
-          </h2>
-          <br></br>
-          <br></br>
-          <br></br>
-          <h2 className="pl-4 pt-5">
-            <span className="text-left text-2xl font-bold">Billed: $54.99</span>
-            <span className="text-left text-lg text-slate-400">/yr</span>
-          </h2>
-          <h2 className="pl-4">
-            <span className="text-left text-lg text-slate-400">
-              Prices are marked in USD
-            </span>
-          </h2>
-          <div className="pt-4">
-            <button
-              type="submit"
-              disabled={loading !== -1}
-              onClick={() => redirectToCheckout(1)}
-              className="flex w-full justify-center rounded-md border border-transparent bg-blue-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
-            >
-              {loading === 1 ? 'Redirecting...' : 'Subscribe'}
-            </button>
-          </div>
-        </div>
-      </div>
-      <div className="pt-8">
-        <div
-          className="mx-auto max-w-6xl "
-          style={{ backgroundColor: '#212121' }}
-        >
-          <h1 className="pl-4 text-2xl font-bold text-white">
-            Frequently asked questions
-          </h1>
-          <ul className="text-white">
-            <li>
-              <details>
-                <summary className="pl-5 text-xl font-bold">
-                  How do I cancel my subscription?
-                </summary>
-                <p className="pl-5 text-lg font-semibold text-blue-600">
-                  Instructions on how to cancel your subscription.
-                </p>
-              </details>
+      <main className="mx-auto w-full max-w-4xl flex-1 px-5 py-12 text-white">
+        <h1 className="text-3xl font-bold tracking-tight">CTFGuide Pro</h1>
+        <p className="mt-2 text-base text-neutral-300">
+          Both plans include CTFGuide Premium. Choose how often you’d like to
+          pay.
+        </p>
+        <ul className="my-7 grid gap-3 text-neutral-200">
+          {[
+            'All Premium modules and learning paths',
+            'Unlimited AI exercises and challenge hints',
+            'Up to three simultaneous terminals and longer sessions',
+            'Custom profile banner and Pro badge',
+          ].map((feature) => (
+            <li className="flex items-center gap-3" key={feature}>
+              <Check size={17} className="text-emerald-300" aria-hidden />{' '}
+              {feature}
             </li>
-            <li>
-              <details>
-                <summary className="pl-5 text-xl font-bold">
-                  How do refunds work?
-                </summary>
-                <p className="pl-5 text-lg font-semibold text-blue-600">
-                  Information about the refund process.
+          ))}
+        </ul>
+        {plan && plan !== 'USER' ? (
+          <p className="my-6">Your account already includes Premium.</p>
+        ) : (
+          <div className="grid gap-5 sm:grid-cols-2">
+            {plans.map(({ type, label, price, interval }) => (
+              <section
+                key={type}
+                className="rounded-2xl border border-neutral-700 bg-neutral-900 p-6"
+              >
+                <h2 className="text-lg font-medium">{label}</h2>
+                <p className="mb-6 mt-3 text-neutral-300">
+                  <strong className="text-3xl font-bold tracking-tight text-white">
+                    {price}
+                  </strong>{' '}
+                  USD / {interval}
                 </p>
-              </details>
-            </li>
-          </ul>
+                <button
+                  type="button"
+                  disabled={!!loading || plan !== 'USER'}
+                  onClick={() => subscribe(type)}
+                  className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2 font-medium hover:bg-blue-500 disabled:opacity-60"
+                >
+                  {loading === type
+                    ? 'Opening checkout…'
+                    : !plan
+                      ? 'Checking plan…'
+                      : 'Subscribe ' + label.toLowerCase()}
+                  <ArrowRight size={16} aria-hidden />
+                </button>
+              </section>
+            ))}
+          </div>
+        )}
+        {error && (
+          <p role="alert" className="mt-4 text-red-300">
+            {error}
+          </p>
+        )}
+        <div className="mt-8 flex flex-wrap gap-6 text-blue-300">
+          <Link href="/settings/billing">Manage billing</Link>
+          <Link href="/learn/modules">Explore learning paths</Link>
         </div>
-      </div>
-
-      <ToastContainer
-        position="bottom-right"
-        autoClose={5000}
-        hideProgressBar={false}
-        newestOnTop={false}
-        closeOnClick
-        rtl={false}
-        pauseOnFocusLoss
-        draggable
-        pauseOnHover
-        theme="dark"
-      />
+      </main>
       <Footer />
-    </>
+    </div>
   );
 }
