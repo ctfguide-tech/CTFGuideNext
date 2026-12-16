@@ -8,7 +8,7 @@
 .board::before {
   content: '';
   position: absolute;
-  inset: 5% -5% -5%;
+  inset: 5% 0 -5%;
   z-index: -1;
   background:
     linear-gradient(#33466a50 1px, transparent 1px) center / 32px 32px,

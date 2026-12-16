@@ -165,7 +165,7 @@ test('the podium centers first place and keeps all scores visible when avatars f
       .scrollIntoView({ behavior: 'instant' }),
   );
   await page.waitForSelector('#community img', { hidden: true });
-  for (const width of [320, 1440]) {
+  for (const width of [320, 500, 540, 1440]) {
     await page.setViewport({ width, height: 900 });
     const [first, second, third] = await page.$$eval('#community li', (items) =>
       items.map((item) => {
