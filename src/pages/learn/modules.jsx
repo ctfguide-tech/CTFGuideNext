@@ -15,6 +15,7 @@ import {
 import {
   Access,
   AiLabel,
+  DesktopLabel,
   AccountPrompt,
   PathMeta,
   Progress,
@@ -226,11 +227,14 @@ function Modules({ catalog }) {
                 <div className={s.meta}>
                   <span>
                     {count ? count + ' of ' : ''}
-                    {unit.lessons.length} lessons
+                    {unit.lessons.length === 1
+                      ? '1 lesson'
+                      : unit.lessons.length + ' lessons'}
                     {count === unit.lessons.length && <Check size={15} />}
                   </span>
                   <span>{duration(unit.lessons)}</span>
                   {unit.lessons.some((l) => l.hasAI) && <AiLabel />}
+                  {unit.lessons.some((l) => l.desktopOnly) && <DesktopLabel />}
                 </div>
               </div>
               <Access
@@ -312,10 +316,7 @@ export default function ModulesPage() {
       <div className={s.heading}>
         <div>
           <h1>Learn</h1>
-          <p>
-            Practice cybersecurity in a Linux terminal built into every guided
-            lesson.
-          </p>
+          <p>Practice cybersecurity with guided terminal and desktop labs.</p>
         </div>
         {data && !guest && data.completed.length > 0 && (
           <Progress done={data.completed.length} total={lessons.length} />

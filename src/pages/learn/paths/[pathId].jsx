@@ -14,6 +14,7 @@ import {
 import {
   Access,
   AiLabel,
+  DesktopLabel,
   Breadcrumb,
   PathMeta,
   Progress,
@@ -58,7 +59,12 @@ function OutlineUnit({ unit, catalog, index, initial, focus }) {
           <span className={s.grow}>
             <b>{unit.title}</b>
             <small>
-              {unit.lessons.length} lessons · {duration(unit.lessons)}
+              {unit.lessons.length === 1
+                ? '1 lesson'
+                : unit.lessons.length + ' lessons'}{' '}
+              · {duration(unit.lessons)}
+              {unit.lessons.some((item) => item.desktopOnly) &&
+                ' · Desktop lab'}
             </small>
           </span>
           <Access premium={unit.premium} locked={locked} />
@@ -89,6 +95,7 @@ function OutlineUnit({ unit, catalog, index, initial, focus }) {
               />
               <span className={s.grow}>{item.title}</span>
               {item.hasAI && <AiLabel />}
+              {item.desktopOnly && <DesktopLabel />}
               <small>{item.minutes} min</small>
               <ChevronRight size={15} aria-hidden />
             </Link>

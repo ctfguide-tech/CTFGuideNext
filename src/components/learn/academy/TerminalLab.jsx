@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   ChevronDown,
   ClipboardPaste,
+  Filter,
   FileText,
   Maximize2,
   Minimize2,
@@ -33,7 +34,7 @@ const TerminalWorkspace = dynamic(
     ssr: false,
     loading: () => (
       <p className={s.loading} role="status">
-        Opening terminal…
+        Opening workspace…
       </p>
     ),
   },
@@ -85,7 +86,53 @@ function Steps({ steps, target, reveal }) {
   );
 }
 
+function PacketGuide({ steps, target, reveal }) {
+  return (
+    <>
+      <div className={s.desktopHint}>
+        <b>Using display filters</b>
+        <p>
+          Choose <strong>Fill filter</strong> or type the expression in the bar
+          above the packets. Press <kbd>Enter</kbd> or click the arrow at the
+          right of the bar to apply it. Click × to show all packets again.
+        </p>
+      </div>
+      <ol className={s.steps}>
+        {steps.map(({ title, note, filter }, index) => (
+          <li key={title} className={s.packetStep}>
+            <p>
+              <span>{index + 1}</span>
+              <b>{title}</b>
+            </p>
+            <div>{note}</div>
+            {filter && (
+              <div className={s.snippet}>
+                <code>{filter}</code>
+                <div>
+                  <CopyButton text={filter} label="Copy" />
+                  <button
+                    type="button"
+                    disabled={!target}
+                    aria-label={'Fill filter for step ' + (index + 1)}
+                    onClick={() => {
+                      reveal();
+                      window.requestAnimationFrame(() => target.paste(filter));
+                    }}
+                  >
+                    <Filter size={14} /> Fill filter
+                  </button>
+                </div>
+              </div>
+            )}
+          </li>
+        ))}
+      </ol>
+    </>
+  );
+}
+
 const tools = {
+  wireshark: ['Wireshark'],
   calc: [
     'LibreOffice Calc',
     'Check the column headers, then use Data → AutoFilter to compare the rows. Switch between open spreadsheets from the top panel.',
@@ -107,6 +154,7 @@ const tools = {
 function LabWindow({ lesson, desktop, close, review, children }) {
   const { terminal } = lesson;
   const { investigation } = terminal;
+  const packetLab = desktop?.tool === 'wireshark';
   const [finding, setFinding] = useState(false);
   const back = useRef(null);
   const [target, setTarget] = useState(null);
@@ -210,7 +258,13 @@ function LabWindow({ lesson, desktop, close, review, children }) {
                     <p>{investigation?.brief || terminal.goal}</p>
                     {investigation && <Claim investigation={investigation} />}
                     <Files files={terminal.files} />
-                    {desktop ? (
+                    {packetLab ? (
+                      <PacketGuide
+                        steps={desktop.steps}
+                        target={target}
+                        reveal={() => setExpanded(false)}
+                      />
+                    ) : desktop ? (
                       <div className={s.desktopHint}>
                         <b>{tools[desktop.tool][0]}</b>
                         <p>{tools[desktop.tool][1]}</p>
@@ -243,7 +297,7 @@ function LabWindow({ lesson, desktop, close, review, children }) {
                       </>
                     ) : (
                       <>
-                        {desktop ? (
+                        {packetLab ? null : desktop ? (
                           <details className={s.walkthrough}>
                             <summary>
                               Optional terminal commands{' '}
@@ -284,7 +338,7 @@ function LabWindow({ lesson, desktop, close, review, children }) {
                     ? 'Desktop · ' + lesson.title
                     : terminal.workspaceTitle
                 }
-                onPasteReady={desktop ? undefined : setTarget}
+                onPasteReady={!desktop || packetLab ? setTarget : undefined}
               />
             </div>
           </div>
@@ -300,11 +354,15 @@ export default function TerminalLab({
   setOpen,
   initialUsage,
   isPremium,
+  onFinding,
+  continueToQuiz,
 }) {
   const { terminal } = lesson;
   const { investigation } = terminal;
   const desktop =
     terminal.desktop && tools[terminal.desktop.tool] ? terminal.desktop : null;
+  const packetLab = desktop?.tool === 'wireshark';
+  const desktopOnly = lesson.desktopOnly || packetLab;
   const review = useInvestigation(lesson, initialUsage);
   const [answer, setAnswer] = useState('');
   const [result, setResult] = useState(null);
@@ -339,6 +397,7 @@ export default function TerminalLab({
       answer: answer.trim(),
       ...(investigation && review.selected),
     });
+    if (ok && data?.correct && desktopOnly) onFinding?.(answer.trim());
     setResult(
       ok && data
         ? data
@@ -350,36 +409,52 @@ export default function TerminalLab({
     <section className={s.preview}>
       <div className={s.heading}>
         <h2>
-          <SquareTerminal size={21} />{' '}
-          {investigation ? 'AI investigation' : 'Terminal lab'}
+          {desktopOnly ? <Monitor size={21} /> : <SquareTerminal size={21} />}{' '}
+          {packetLab
+            ? 'Wireshark lab'
+            : investigation
+              ? 'AI investigation'
+              : 'Terminal lab'}
         </h2>
         {result?.correct && (
           <span className={s.success}>
             <CheckCircle2 size={15} />{' '}
-            {investigation ? 'Finding verified' : 'Output verified'}
+            {investigation || desktopOnly
+              ? 'Finding verified'
+              : 'Output verified'}
           </span>
         )}
       </div>
       <p>{investigation?.brief || terminal.goal}</p>
       <Files files={terminal.files} />
       <div className={s.actions}>
-        <button
-          type="button"
-          className={s.launch}
-          aria-haspopup="dialog"
-          onClick={() => setOpen(true)}
-        >
-          Open terminal <ArrowUpRight size={16} />
-        </button>
+        {!desktopOnly && (
+          <button
+            type="button"
+            className={s.launch}
+            aria-haspopup="dialog"
+            onClick={() => setOpen(true)}
+          >
+            Open terminal <ArrowUpRight size={16} />
+          </button>
+        )}
         {desktop &&
           (isPremium ? (
             <button
               type="button"
-              className={s.desktopLaunch}
+              className={desktopOnly ? s.launch : s.desktopLaunch}
               aria-haspopup="dialog"
               onClick={() => setOpen('desktop')}
             >
-              <Monitor size={16} /> Open desktop
+              {packetLab ? (
+                <>
+                  Open Wireshark <ArrowUpRight size={16} />
+                </>
+              ) : (
+                <>
+                  <Monitor size={16} /> Open desktop
+                </>
+              )}
             </button>
           ) : (
             <Link
@@ -390,7 +465,7 @@ export default function TerminalLab({
               <LockKeyhole size={15} /> Desktop <span>Pro</span>
             </Link>
           ))}
-        {!investigation && (
+        {!investigation && !desktopOnly && (
           <details>
             <summary>
               Preview commands <ChevronDown size={15} />
@@ -401,15 +476,22 @@ export default function TerminalLab({
       </div>
       {desktop && (
         <p className={s.desktopNote}>
-          {isPremium ? 'Desktop opens ' : 'Pro includes a Linux desktop with '}
-          {tools[desktop.tool][0]} and the lesson files ready to use.
+          {packetLab
+            ? 'The capture opens on a private Linux desktop. Verify your finding there to unlock the knowledge check.'
+            : (isPremium
+                ? 'Desktop opens '
+                : 'Pro includes a Linux desktop with ') +
+              tools[desktop.tool][0] +
+              ' and the lesson files ready to use.'}
         </p>
       )}
-      {open && (
+      {open && (!desktopOnly || (desktop && isPremium)) && (
         <LabWindow
           lesson={lesson}
           review={review}
-          desktop={open === 'desktop' && isPremium ? desktop : null}
+          desktop={
+            (open === 'desktop' || desktopOnly) && isPremium ? desktop : null
+          }
           close={() => setOpen(false)}
         >
           <form onSubmit={check} className={s.check}>
@@ -430,7 +512,7 @@ export default function TerminalLab({
                 autoComplete="off"
                 autoCapitalize="off"
                 spellCheck={false}
-                placeholder="Your answer"
+                placeholder={packetLab ? 'IPv4 address' : 'Your answer'}
                 disabled={pending || result?.correct}
                 value={answer}
                 onChange={(e) => {
@@ -442,9 +524,11 @@ export default function TerminalLab({
                 <button className={s.launch} type="submit" disabled={!canCheck}>
                   {pending
                     ? 'Checking…'
-                    : investigation
-                      ? 'Check finding'
-                      : 'Check output'}
+                    : packetLab
+                      ? 'Check answer'
+                      : investigation
+                        ? 'Check finding'
+                        : 'Check output'}
                 </button>
               )}
             </div>
@@ -469,9 +553,15 @@ export default function TerminalLab({
               <button
                 type="button"
                 className={s.return}
-                onClick={() => setOpen(false)}
+                onClick={() => {
+                  setOpen(false);
+                  if (desktopOnly) continueToQuiz?.();
+                }}
               >
-                <ArrowLeft size={15} /> Continue lesson
+                <ArrowLeft size={15} />{' '}
+                {desktopOnly
+                  ? 'Continue to knowledge check'
+                  : 'Continue lesson'}
               </button>
             )}
           </form>

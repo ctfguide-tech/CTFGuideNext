@@ -240,6 +240,18 @@
   font-weight: 600;
   border-radius: 6px;
 }
+.packetStep b {
+  color: #f4f7fc;
+  font-weight: 600;
+}
+.packetStep > div:first-of-type {
+  margin-top: 6px;
+  color: #bfc9d8;
+}
+.packetStep button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
 .snippet {
   margin-top: 9px;
   border: 1px solid #303741;

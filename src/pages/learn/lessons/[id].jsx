@@ -8,6 +8,7 @@ import {
   Circle,
   CircleCheck,
   Clock3,
+  Monitor,
   SquareTerminal,
   LockKeyhole,
   BookOpen,
@@ -34,7 +35,7 @@ import { LessonCertificate } from '@/components/learn/academy/EarnedCertificates
 import TerminalLab from '@/components/learn/academy/TerminalLab';
 import s from '@/components/learn/academy/Learn.module.css';
 
-function KnowledgeCheck({ lesson, onPass }) {
+function KnowledgeCheck({ lesson, finding, onPass }) {
   const [answer, setAnswer] = useState(null);
   const [result, setResult] = useState(null);
   const [pending, setPending] = useState(false);
@@ -42,7 +43,10 @@ function KnowledgeCheck({ lesson, onPass }) {
     event.preventDefault();
     if (pending || answer == null || result?.correct) return;
     setPending(true);
-    const { ok, data } = await submit(lesson.id, 'check', { answer });
+    const { ok, data } = await submit(lesson.id, 'check', {
+      answer,
+      ...(finding && { finding }),
+    });
     if (ok && data?.correct) onPass(data.certificate);
     setResult(
       ok && data
@@ -56,7 +60,9 @@ function KnowledgeCheck({ lesson, onPass }) {
   }
   return (
     <form className={s.quiz} onSubmit={check}>
-      <h2>Knowledge check</h2>
+      <h2 id="knowledge-check" tabIndex={-1}>
+        Knowledge check
+      </h2>
       <fieldset disabled={pending || result?.correct}>
         <legend>{lesson.check.question}</legend>
         {lesson.check.options.map((option, i) => (
@@ -171,6 +177,10 @@ function Lesson({ catalog, guest, path, unit, item }) {
   );
   const lesson = state.data?.lesson;
   const [labOpen, setLabOpen] = useState(false);
+  const [finding, setFinding] = useState('');
+  const desktopOnly =
+    lesson?.desktopOnly || lesson?.terminal?.desktop?.tool === 'wireshark';
+  const labFirst = desktopOnly || lesson?.terminal?.investigation;
   const [passed, setPassed] = useState(false);
   const [earned, setEarned] = useState(null);
   const existing = catalog.certificates?.find((cert) => cert.lessonId === id);
@@ -193,6 +203,14 @@ function Lesson({ catalog, guest, path, unit, item }) {
       initialUsage={catalog.usage}
       open={labOpen}
       setOpen={setLabOpen}
+      onFinding={setFinding}
+      continueToQuiz={() => {
+        window.requestAnimationFrame(() => {
+          const heading = document.getElementById('knowledge-check');
+          heading?.focus({ preventScroll: true });
+          heading?.scrollIntoView({ block: 'center' });
+        });
+      }}
     />
   );
   return (
@@ -214,12 +232,14 @@ function Lesson({ catalog, guest, path, unit, item }) {
                 type="button"
                 className={s.textLink}
                 aria-haspopup="dialog"
-                onClick={() => setLabOpen(true)}
+                onClick={() => setLabOpen(desktopOnly ? 'desktop' : true)}
               >
-                <SquareTerminal />{' '}
-                {lesson.terminal.investigation
-                  ? 'AI investigation'
-                  : 'Terminal lab'}
+                {desktopOnly ? <Monitor /> : <SquareTerminal />}{' '}
+                {desktopOnly
+                  ? 'Desktop lab'
+                  : lesson.terminal.investigation
+                    ? 'AI investigation'
+                    : 'Terminal lab'}
               </button>
             )}
             {completed.has(id) && (
@@ -250,23 +270,27 @@ function Lesson({ catalog, guest, path, unit, item }) {
                 <>
                   <p className={s.intro}>{lesson.intro}</p>
                   <p>{lesson.concept}</p>
-                  {lesson.terminal?.investigation && lab}
+                  {labFirst && lab}
                   <figure className={s.example}>
                     <figcaption>
                       <span>
                         <BookOpen size={16} />
-                        {lesson.terminal?.investigation
-                          ? 'Knowledge check example'
-                          : 'Example'}
+                        {desktopOnly
+                          ? 'Packet example'
+                          : lesson.terminal?.investigation
+                            ? 'Knowledge check example'
+                            : 'Example'}
                       </span>
                       <CopyButton text={lesson.example} label="Copy" />
                     </figcaption>
                     <pre tabIndex={0}>{lesson.example}</pre>
                   </figure>
                   <h2>
-                    {lesson.terminal?.investigation
-                      ? 'Review the example'
-                      : 'Try it yourself'}
+                    {desktopOnly
+                      ? 'Read the response'
+                      : lesson.terminal?.investigation
+                        ? 'Review the example'
+                        : 'Try it yourself'}
                   </h2>
                   <p>{lesson.exercise}</p>
                   <details className={s.notes}>
@@ -281,14 +305,32 @@ function Lesson({ catalog, guest, path, unit, item }) {
                       They are never sent to AI.
                     </div>
                   </details>
-                  {!lesson.terminal?.investigation && lab}
-                  <KnowledgeCheck
-                    lesson={lesson}
-                    onPass={(certificate) => {
-                      setPassed(true);
-                      if (!existing && certificate) setEarned(certificate);
-                    }}
-                  />
+                  {!labFirst && lab}
+                  {desktopOnly && !finding ? (
+                    <div className={s.quiz}>
+                      <h2>
+                        <LockKeyhole size={17} className="inline" /> Knowledge
+                        check
+                      </h2>
+                      <p>Verify your answer in the Wireshark lab first.</p>
+                      <button
+                        className={s.textLink}
+                        type="button"
+                        onClick={() => setLabOpen('desktop')}
+                      >
+                        Go to the lab <ArrowRight size={15} />
+                      </button>
+                    </div>
+                  ) : (
+                    <KnowledgeCheck
+                      lesson={lesson}
+                      finding={finding}
+                      onPass={(certificate) => {
+                        setPassed(true);
+                        if (!existing && certificate) setEarned(certificate);
+                      }}
+                    />
+                  )}
                   {earned && <LessonCertificate certificate={earned} earned />}
                   {finished && (
                     <div className={s.feedback}>

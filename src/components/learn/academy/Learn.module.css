@@ -96,6 +96,7 @@
 .premium,
 .free,
 .aiLabel,
+.desktopLabel,
 .meta,
 .meta span,
 .filters,
@@ -488,6 +489,7 @@
 }
 .premium,
 .free,
+.desktopLabel,
 .aiLabel {
   font-size: 12px;
   line-height: 18px;
@@ -510,6 +512,10 @@
 }
 .aiLabel {
   color: #bbadfa;
+}
+.desktopLabel {
+  white-space: nowrap;
+  color: #91c7ff;
 }
 .breadcrumb {
   color: var(--muted);

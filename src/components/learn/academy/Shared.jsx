@@ -12,6 +12,7 @@ import {
   BookOpen,
   CircleCheck,
   SquareTerminal,
+  Monitor,
 } from 'lucide-react';
 import { Context } from '@/context';
 import { StandardNav } from '@/components/StandardNav';
@@ -109,6 +110,14 @@ export function Access({ premium, locked }) {
     </span>
   ) : (
     <span className={s.free}>Free</span>
+  );
+}
+
+export function DesktopLabel() {
+  return (
+    <span className={s.desktopLabel}>
+      <Monitor size={14} aria-hidden /> Desktop lab
+    </span>
   );
 }
 

@@ -19,6 +19,7 @@ export default function DesktopViewport({
   onReconnect,
   onRestart,
   onTerminate,
+  onPasteReady,
 }) {
   const root = useRef(null);
   const display = useRef(null);
@@ -80,6 +81,26 @@ export default function DesktopViewport({
   }, [session.wsUrl]);
 
   const connected = status === 'Connected';
+  useEffect(() => {
+    if (!connected || !onPasteReady) return;
+    const rfb = viewer.current;
+    onPasteReady({
+      // Only type printable display filters from the guide into the focused
+      // remote field. The learner reviews the expression and presses Enter.
+      paste(filter) {
+        if (viewer.current !== rfb || !rfb || !/^[ -~]{1,180}$/.test(filter))
+          return;
+        rfb.focus();
+        rfb.sendKey(0xffe3, 'ControlLeft', true);
+        rfb.sendKey(0x2f, 'Slash'); // Focus Wireshark's display filter.
+        rfb.sendKey(0x61, 'KeyA');
+        rfb.sendKey(0xffe3, 'ControlLeft', false);
+        for (const character of filter) rfb.sendKey(character.charCodeAt(0));
+      },
+    });
+    return () => onPasteReady(null);
+  }, [connected, onPasteReady, session.wsUrl]);
+
   useEffect(() => {
     if (!connected) return;
     let active = true;
