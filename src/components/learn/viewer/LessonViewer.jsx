@@ -82,7 +82,7 @@ const LessonViewer = ({ lessonData }) => {
   }
 
   return (
-    <div className="min-h-screen bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-neutral-900 via-neutral-900 to-neutral-950 text-white">
+    <div className="min-h-screen text-white">
       <StandardNav />
 
       <LessonNavBar
