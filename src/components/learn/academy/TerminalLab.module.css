@@ -615,3 +615,57 @@
     padding-top: 14px;
   }
 }
+
+.desktopLaunch {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px solid #405365;
+  background: #202d39;
+  color: #deebfc;
+  font-size: 14px;
+  font-weight: 550;
+  border-radius: 8px;
+  min-height: 40px;
+  padding: 7px 13px;
+}
+.desktopLaunch:hover {
+  background: #293b4d;
+}
+.desktopLaunch span {
+  font-size: 12px;
+  color: #f4ce8b;
+  font-weight: 620;
+}
+.desktopNote {
+  font-size: 13px;
+  color: #afbfce;
+  line-height: 1.5;
+  margin-top: 12px;
+}
+.desktopHint {
+  font-size: 13px;
+  color: #bacbdf;
+  line-height: 1.6;
+  border-left: 2px solid #5799e6;
+  padding: 2px 0 2px 13px;
+}
+.desktopHint b {
+  color: #a4cfff;
+  font-size: 14px;
+}
+.desktopHint p {
+  margin-top: 5px;
+}
+@media (max-width: 540px) {
+  .actions {
+    gap: 9px;
+  }
+  .actions > .launch,
+  .desktopLaunch {
+    flex: 1 1 auto;
+    font-size: 13px;
+    padding-inline: 9px;
+  }
+}

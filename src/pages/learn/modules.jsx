@@ -31,6 +31,8 @@ import {
   useResource,
 } from '@/components/learn/academy/learning';
 import PathArt, { palette } from '@/components/learn/academy/PathArt';
+import EarnedCertificates from '@/components/learn/academy/EarnedCertificates';
+import c from '@/components/learn/academy/EarnedCertificates.module.css';
 import s from '@/components/learn/academy/Learn.module.css';
 
 function Paths({ catalog }) {
@@ -296,12 +298,17 @@ export default function ModulesPage() {
   const { query } = useRouter();
   const state = useCatalog();
   const { data, guest } = state;
-  const view = ['modules', 'community'].includes(query.view)
+  const view = ['modules', 'community', 'certificates'].includes(query.view)
     ? query.view
     : 'paths';
   const lessons = data?.paths.flatMap(allLessons);
+  const showCertificates = !guest || view === 'certificates';
   return (
-    <Shell title="Learn cybersecurity">
+    <Shell
+      title={
+        view === 'certificates' ? 'My certificates' : 'Learn cybersecurity'
+      }
+    >
       <div className={s.heading}>
         <div>
           <h1>Learn</h1>
@@ -319,15 +326,25 @@ export default function ModulesPage() {
           </Link>
         )}
       </div>
-      <nav className={s.tabs} aria-label="Learning library">
+      <nav
+        className={showCertificates ? s.tabs + ' ' + c.signedTabs : s.tabs}
+        aria-label="Learning library"
+      >
         {[
-          ['paths', 'Learning paths'],
+          [
+            'paths',
+            <span key="paths">
+              <span className={c.prefix}>Learning </span>paths
+            </span>,
+          ],
           ['modules', 'Modules'],
           ['community', 'Community'],
+          ...(showCertificates ? [['certificates', 'Certificates']] : []),
         ].map(([key, label]) => (
           <Link
             key={key}
             href={'/learn/modules' + (key === 'paths' ? '' : '?view=' + key)}
+            aria-label={key === 'paths' ? 'Learning paths' : undefined}
             aria-current={view === key ? 'page' : undefined}
             scroll={false}
           >
@@ -336,28 +353,32 @@ export default function ModulesPage() {
         ))}
       </nav>
       <Status state={state}>
-        {view === 'community' ? (
+        {view === 'certificates' ? (
+          <EarnedCertificates certificates={data?.certificates} guest={guest} />
+        ) : view === 'community' ? (
           <Community guest={guest} />
         ) : view === 'modules' ? (
           <Modules catalog={data} />
         ) : (
           <Paths catalog={data} />
         )}
-        {data && !data.isPremium && view !== 'community' && (
-          <div className={s.upgrade}>
-            <LockKeyhole size={19} className={s.gold} />
-            <span>
-              Start every path for free. Unlock all {lessons.length} lessons
-              with CTFGuide Premium.
-            </span>
-            <Link
-              className={s.textLink}
-              href={guest ? '/register' : '/settings/billing'}
-            >
-              {guest ? 'Get started' : 'View plan'} <ArrowRight size={16} />
-            </Link>
-          </div>
-        )}
+        {data &&
+          !data.isPremium &&
+          (view === 'paths' || view === 'modules') && (
+            <div className={s.upgrade}>
+              <LockKeyhole size={19} className={s.gold} />
+              <span>
+                Start every path for free. Unlock all {lessons.length} lessons
+                with CTFGuide Premium.
+              </span>
+              <Link
+                className={s.textLink}
+                href={guest ? '/register' : '/settings/billing'}
+              >
+                {guest ? 'Get started' : 'View plan'} <ArrowRight size={16} />
+              </Link>
+            </div>
+          )}
       </Status>
     </Shell>
   );

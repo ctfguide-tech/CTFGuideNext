@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
+import Link from 'next/link';
 import { Dialog } from '@headlessui/react';
 import {
   ArrowLeft,
@@ -10,6 +11,8 @@ import {
   FileText,
   Maximize2,
   Minimize2,
+  Monitor,
+  LockKeyhole,
   SquareTerminal,
 } from 'lucide-react';
 import CopyButton from './CopyButton';
@@ -82,7 +85,26 @@ function Steps({ steps, target, reveal }) {
   );
 }
 
-function LabWindow({ lesson, close, review, children }) {
+const tools = {
+  calc: [
+    'LibreOffice Calc',
+    'Check the column headers, then use Data → AutoFilter to compare the rows. Switch between open spreadsheets from the top panel.',
+  ],
+  geany: [
+    'Geany',
+    'Use the tabs to compare files. Press Ctrl+F to find a value or a record ID. The Terminal button opens a shell on this desktop.',
+  ],
+  meld: [
+    'Meld',
+    'Review the highlighted changes side by side. Use the arrows to move between differences and check each change against the originals.',
+  ],
+  ghex: [
+    'GHex',
+    'Select a byte to compare its hexadecimal value with the text on the right. Check the offset at the bottom of the window.',
+  ],
+};
+
+function LabWindow({ lesson, desktop, close, review, children }) {
   const { terminal } = lesson;
   const { investigation } = terminal;
   const [finding, setFinding] = useState(false);
@@ -97,9 +119,15 @@ function LabWindow({ lesson, close, review, children }) {
         <Dialog.Panel className={s.panel}>
           <header className={s.bar}>
             <Dialog.Title as="h2">
-              <SquareTerminal size={19} />
-              {investigation ? 'AI investigation' : 'Terminal lab'}
-              <span>{terminal.workspaceTitle}</span>
+              {desktop ? <Monitor size={19} /> : <SquareTerminal size={19} />}
+              {desktop
+                ? 'Desktop lab'
+                : investigation
+                  ? 'AI investigation'
+                  : 'Terminal lab'}
+              <span>
+                {desktop ? tools[desktop.tool][0] : terminal.workspaceTitle}
+              </span>
             </Dialog.Title>
             <button
               type="button"
@@ -131,12 +159,20 @@ function LabWindow({ lesson, close, review, children }) {
                     type="button"
                     className={s.sizeButton}
                     aria-label={
-                      expanded ? 'Show terminal' : 'Expand instructions'
+                      expanded
+                        ? desktop
+                          ? 'Show desktop'
+                          : 'Show terminal'
+                        : 'Expand instructions'
                     }
                     onClick={() => setExpanded(!expanded)}
                   >
                     <SizeIcon size={15} aria-hidden />
-                    {expanded ? 'Show terminal' : 'Expand'}
+                    {expanded
+                      ? desktop
+                        ? 'Show desktop'
+                        : 'Show terminal'
+                      : 'Expand'}
                   </button>
                 )}
               </div>
@@ -174,10 +210,19 @@ function LabWindow({ lesson, close, review, children }) {
                     <p>{investigation?.brief || terminal.goal}</p>
                     {investigation && <Claim investigation={investigation} />}
                     <Files files={terminal.files} />
-                    <p className={s.hint}>
-                      Files are in your home directory (<code>cd ~</code>).
-                      Paste one command at a time, then press <kbd>Enter</kbd>.
-                    </p>
+                    {desktop ? (
+                      <div className={s.desktopHint}>
+                        <b>{tools[desktop.tool][0]}</b>
+                        <p>{tools[desktop.tool][1]}</p>
+                        <p>Find all lesson files in Home.</p>
+                      </div>
+                    ) : (
+                      <p className={s.hint}>
+                        Files are in your home directory (<code>cd ~</code>).
+                        Paste one command at a time, then press <kbd>Enter</kbd>
+                        .
+                      </p>
+                    )}
                     {investigation ? (
                       <>
                         <p className={s.objective}>{terminal.goal}</p>
@@ -198,11 +243,21 @@ function LabWindow({ lesson, close, review, children }) {
                       </>
                     ) : (
                       <>
-                        <Steps
-                          steps={terminal.steps}
-                          target={target}
-                          reveal={() => setExpanded(false)}
-                        />
+                        {desktop ? (
+                          <details className={s.walkthrough}>
+                            <summary>
+                              Optional terminal commands{' '}
+                              <ChevronDown size={15} />
+                            </summary>
+                            <Steps steps={terminal.steps} />
+                          </details>
+                        ) : (
+                          <Steps
+                            steps={terminal.steps}
+                            target={target}
+                            reveal={() => setExpanded(false)}
+                          />
+                        )}
                         {children}
                       </>
                     )}
@@ -214,17 +269,22 @@ function LabWindow({ lesson, close, review, children }) {
                   </>
                 )}
                 <p className={s.hint}>
-                  Lessons in this module share a terminal. Returning to the
-                  lesson leaves it running until you stop it or it expires.
+                  {desktop
+                    ? 'The desktop is private to this lesson. It runs offline and changes are discarded when you stop or reset it.'
+                    : 'Lessons in this module share a terminal. Returning to the lesson leaves it running until you stop it or it expires.'}
                 </p>
               </div>
             </div>
             <div className={s.workspace}>
               <TerminalWorkspace
                 autoLaunch
-                challengeId={terminal.workspaceId}
-                challengeTitle={terminal.workspaceTitle}
-                onPasteReady={setTarget}
+                challengeId={desktop?.workspaceId || terminal.workspaceId}
+                challengeTitle={
+                  desktop
+                    ? 'Desktop · ' + lesson.title
+                    : terminal.workspaceTitle
+                }
+                onPasteReady={desktop ? undefined : setTarget}
               />
             </div>
           </div>
@@ -234,9 +294,17 @@ function LabWindow({ lesson, close, review, children }) {
   );
 }
 
-export default function TerminalLab({ lesson, open, setOpen, initialUsage }) {
+export default function TerminalLab({
+  lesson,
+  open,
+  setOpen,
+  initialUsage,
+  isPremium,
+}) {
   const { terminal } = lesson;
   const { investigation } = terminal;
+  const desktop =
+    terminal.desktop && tools[terminal.desktop.tool] ? terminal.desktop : null;
   const review = useInvestigation(lesson, initialUsage);
   const [answer, setAnswer] = useState('');
   const [result, setResult] = useState(null);
@@ -303,6 +371,25 @@ export default function TerminalLab({ lesson, open, setOpen, initialUsage }) {
         >
           Open terminal <ArrowUpRight size={16} />
         </button>
+        {desktop &&
+          (isPremium ? (
+            <button
+              type="button"
+              className={s.desktopLaunch}
+              aria-haspopup="dialog"
+              onClick={() => setOpen('desktop')}
+            >
+              <Monitor size={16} /> Open desktop
+            </button>
+          ) : (
+            <Link
+              className={s.desktopLaunch}
+              href={'/settings/billing?lesson=' + lesson.id}
+              aria-label="Unlock desktop with Pro"
+            >
+              <LockKeyhole size={15} /> Desktop <span>Pro</span>
+            </Link>
+          ))}
         {!investigation && (
           <details>
             <summary>
@@ -312,8 +399,19 @@ export default function TerminalLab({ lesson, open, setOpen, initialUsage }) {
           </details>
         )}
       </div>
+      {desktop && (
+        <p className={s.desktopNote}>
+          {isPremium ? 'Desktop opens ' : 'Pro includes a Linux desktop with '}
+          {tools[desktop.tool][0]} and the lesson files ready to use.
+        </p>
+      )}
       {open && (
-        <LabWindow lesson={lesson} review={review} close={() => setOpen(false)}>
+        <LabWindow
+          lesson={lesson}
+          review={review}
+          desktop={open === 'desktop' && isPremium ? desktop : null}
+          close={() => setOpen(false)}
+        >
           <form onSubmit={check} className={s.check}>
             {investigation && (
               <Finding

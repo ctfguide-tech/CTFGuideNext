@@ -30,6 +30,7 @@ import {
   useResource,
 } from '@/components/learn/academy/learning';
 import CopyButton from '@/components/learn/academy/CopyButton';
+import { LessonCertificate } from '@/components/learn/academy/EarnedCertificates';
 import TerminalLab from '@/components/learn/academy/TerminalLab';
 import s from '@/components/learn/academy/Learn.module.css';
 
@@ -42,7 +43,7 @@ function KnowledgeCheck({ lesson, onPass }) {
     if (pending || answer == null || result?.correct) return;
     setPending(true);
     const { ok, data } = await submit(lesson.id, 'check', { answer });
-    if (ok && data?.correct) onPass();
+    if (ok && data?.correct) onPass(data.certificate);
     setResult(
       ok && data
         ? data
@@ -171,6 +172,8 @@ function Lesson({ catalog, guest, path, unit, item }) {
   const lesson = state.data?.lesson;
   const [labOpen, setLabOpen] = useState(false);
   const [passed, setPassed] = useState(false);
+  const [earned, setEarned] = useState(null);
+  const existing = catalog.certificates?.find((cert) => cert.lessonId === id);
   const completed = new Set(catalog.completed);
   if (passed) completed.add(id);
   const sequence = allLessons(path);
@@ -186,6 +189,7 @@ function Lesson({ catalog, guest, path, unit, item }) {
   const lab = lesson?.terminal && (
     <TerminalLab
       lesson={lesson}
+      isPremium={catalog.isPremium}
       initialUsage={catalog.usage}
       open={labOpen}
       setOpen={setLabOpen}
@@ -226,6 +230,7 @@ function Lesson({ catalog, guest, path, unit, item }) {
             )}
           </div>
           <h1>{item.title}</h1>
+          {existing && <LessonCertificate certificate={existing} />}
           {guest || locked || state.error === 403 ? (
             <>
               <p className={s.intro}>{unit.description}</p>
@@ -279,8 +284,12 @@ function Lesson({ catalog, guest, path, unit, item }) {
                   {!lesson.terminal?.investigation && lab}
                   <KnowledgeCheck
                     lesson={lesson}
-                    onPass={() => setPassed(true)}
+                    onPass={(certificate) => {
+                      setPassed(true);
+                      if (!existing && certificate) setEarned(certificate);
+                    }}
                   />
+                  {earned && <LessonCertificate certificate={earned} earned />}
                   {finished && (
                     <div className={s.feedback}>
                       <b>

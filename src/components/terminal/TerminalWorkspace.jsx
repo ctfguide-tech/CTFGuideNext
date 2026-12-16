@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { Dialog } from '@headlessui/react';
-import { Plus, TerminalSquare, TriangleAlert, X } from 'lucide-react';
+import { Monitor, Plus, TerminalSquare, TriangleAlert, X } from 'lucide-react';
 import { findSession, sessionTitle } from '@/utils/terminal-api';
 import { ProBenefitLink } from '@/components/nav/UpgradeProLink';
 import { useTerminalWorkspace } from './useTerminalWorkspace';
 
+const DesktopViewport = dynamic(() => import('./DesktopViewport'), { ssr: false });
 const TerminalViewport = dynamic(() => import('./TerminalViewport'), { ssr: false });
 
 function labelFor(item, sessions) {
@@ -21,8 +22,10 @@ function ConfirmTerminalAction({ action, sessions, target, onConfirm, onCancel }
   const [selected, setSelected] = useState(choices.length === 1 ? choices[0].sessionId : '');
   const replacing = kind === 'replace';
   const restarting = kind === 'restart';
-  const title = restarting ? 'Reset this terminal?' : replacing ? 'Stop a terminal to continue?' : 'Stop this terminal?';
-  const button = restarting ? 'Reset terminal' : replacing ? 'Stop and launch' : 'Stop terminal';
+  const kindLabel = choices[0].desktop ? 'desktop' : 'terminal';
+  const title = replacing ? (choices.some(item => item.desktop) ? 'Stop a session to continue?' : 'Stop a terminal to continue?') :
+    (restarting ? 'Reset this ' : 'Stop this ') + kindLabel + '?';
+  const button = replacing ? 'Stop and launch' : (restarting ? 'Reset ' : 'Stop ') + kindLabel;
 
   return (
     <Dialog open initialFocus={cancelButton} onClose={onCancel} className="relative z-[100]">
@@ -35,10 +38,10 @@ function ConfirmTerminalAction({ action, sessions, target, onConfirm, onCancel }
           </div>
           <Dialog.Description className="break-words text-sm leading-6 text-neutral-300">
             {replacing && (choices.length > 1
-              ? `Choose a terminal to stop before opening ${target}. `
+              ? `Choose a session to stop before opening ${target}. `
               : `Your plan allows one running terminal. To launch ${target}, stop ${labelFor(choices[0], sessions)} first. `)}
             {!replacing && `${labelFor(choices[0], sessions)} will be ${restarting ? 'recreated' : 'stopped'}. `}
-            All files and running processes in that terminal will be lost.
+            All files and running processes in that session will be lost.
           </Dialog.Description>
           {replacing && choices.length === 1 && (
             <ProBenefitLink className="mt-2">
@@ -95,6 +98,7 @@ function SessionBar({ workspace, target, challengeId }) {
         {sessions.map((item) => {
           const active = item.sessionId === session?.sessionId;
           const label = labelFor(item, sessions);
+          const Icon = item.desktop ? Monitor : TerminalSquare;
           return (
             <div key={item.sessionId} ref={active ? selectedRef : null}
               className={`flex shrink-0 items-center rounded-md border ${active ? 'border-blue-500/50 bg-blue-500/15 text-blue-200' : 'border-transparent text-neutral-300 hover:bg-neutral-800'}`}>
@@ -102,7 +106,7 @@ function SessionBar({ workspace, target, challengeId }) {
                 title={`${label} · ${item.minutesRemaining} min left`}
                 onClick={() => !active && attach(item.sessionId)}
                 className="flex max-w-[10rem] items-center gap-1.5 rounded-md py-2 pl-2 pr-1 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-400 sm:max-w-[13rem]">
-                <TerminalSquare className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span className="truncate">{label}</span>
               </button>
               <button type="button" disabled={busy} onClick={() => askToStop(item)}
@@ -125,7 +129,7 @@ function SessionBar({ workspace, target, challengeId }) {
           title={onTarget ? `New terminal for ${target}` : `Open ${target}`}
           className="flex shrink-0 items-center gap-1 rounded-md bg-blue-600 px-2 py-2 font-medium text-white hover:bg-blue-500 disabled:opacity-50">
           <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-          {onTarget ? 'New' : challengeId === 'playground' ? 'Playground' : challengeId.startsWith('learn-') ? 'This module' : 'This challenge'}
+          {onTarget ? 'New' : challengeId === 'playground' ? 'Playground' : challengeId.startsWith('learn-desktop-') ? 'This desktop' : challengeId.startsWith('learn-') ? 'This module' : 'This challenge'}
         </button>
       )}
     </div>
@@ -138,6 +142,8 @@ function WorkspaceContent({ challengeId, challengeTitle, attachments, autoLaunch
   const target = challengeTitle || sessionTitle({ challengeId });
   const needsRestart = catalog.sessions.find((s) => s.sessionId === session?.sessionId)?.needsRestart;
   const current = session?.challengeId === challengeId;
+  const desktop = challengeId.startsWith('learn-desktop-');
+  const Viewport = session?.desktop ? DesktopViewport : TerminalViewport;
   const location = session?.isRoot ? '/root' : '/home/ctfplayer';
 
   useEffect(() => {
@@ -145,8 +151,8 @@ function WorkspaceContent({ challengeId, challengeTitle, attachments, autoLaunch
   }, [current, session, onSessionChange]);
 
   return (
-    <section aria-label="Terminal workspace" className="flex h-full min-h-0 w-full min-w-0 flex-col bg-neutral-950 text-white">
-      <SessionBar workspace={workspace} target={target} challengeId={challengeId} />
+    <section aria-label={desktop ? 'Desktop workspace' : 'Terminal workspace'} className="flex h-full min-h-0 w-full min-w-0 flex-col bg-neutral-950 text-white">
+      {!desktop && <SessionBar workspace={workspace} target={target} challengeId={challengeId} />}
       {error && (
         <div role="alert" className="shrink-0 bg-red-950 px-3 py-2 text-sm text-red-200">{error}</div>
       )}
@@ -161,7 +167,7 @@ function WorkspaceContent({ challengeId, challengeTitle, attachments, autoLaunch
       )}
       {session ? (
         <div className="min-h-0 flex-1">
-          <TerminalViewport
+          <Viewport
             key={session.sessionId}
             session={session}
             minutesRemaining={minutes}
@@ -175,12 +181,12 @@ function WorkspaceContent({ challengeId, challengeTitle, attachments, autoLaunch
       ) : (
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 p-4 text-center">
           {busy ? (
-            <span role="status" className="text-sm text-neutral-300">Connecting to terminal…</span>
+            <span role="status" className="text-sm text-neutral-300">{desktop ? 'Opening desktop…' : 'Connecting to terminal…'}</span>
           ) : (
             <button type="button" onClick={() => workspace.launch()}
               className="flex items-center gap-2 rounded-md bg-blue-600 px-4 py-2 text-sm font-semibold hover:bg-blue-500">
               <TerminalSquare className="h-4 w-4" aria-hidden="true" />
-              Launch terminal
+              {desktop ? 'Launch desktop' : 'Launch terminal'}
             </button>
           )}
         </div>

@@ -80,7 +80,7 @@ export function useTerminalWorkspace({ challengeId, autoLaunch, resumeAny }) {
       const result = await refresh(token);
       if (!result || cancelled) return;
       const current = findSession(result.sessions, challengeId) ||
-        (resumeAny && result.sessions[0]);
+        (resumeAny && result.sessions.find((item) => !item.desktop));
       if (current) return api.getSession(current.sessionId, token);
       if (autoLaunch) {
         const created = await api.createSession(challengeId, token);
@@ -136,7 +136,7 @@ export function useTerminalWorkspace({ challengeId, autoLaunch, resumeAny }) {
       const remaining = await refresh(token);
       if (session?.sessionId === id && remaining?.sessions.length) {
         const next = findSession(remaining.sessions, challengeId) ||
-          (resumeAny && remaining.sessions[0]);
+          (resumeAny && remaining.sessions.find((item) => !item.desktop));
         if (next) return api.getSession(next.sessionId, token);
       }
     });

@@ -1,0 +1,91 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  background: #0f131a;
+  color: #dbe3ef;
+  height: 100%;
+  width: 100%;
+  min-height: 0;
+  container-type: inline-size;
+}
+.bar,
+.tools,
+.tools button,
+.state {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.bar {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  background: #181b20;
+  border-bottom: 1px solid #35383d;
+  padding: 6px 10px;
+  font-size: 12px;
+}
+.state {
+  color: #c6d1e2;
+  white-space: nowrap;
+  padding: 3px;
+}
+.state:before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  background: #f4c06a;
+  border-radius: 50%;
+}
+.state[data-connected='true']:before {
+  background: #58d2a5;
+}
+.tools {
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.tools button,
+.overlay button {
+  background: #282e37;
+  border-radius: 6px;
+  min-height: 32px;
+  padding: 6px 9px;
+}
+.tools button:hover,
+.overlay button:hover {
+  background: #343e4d;
+}
+.tools button:disabled {
+  opacity: 0.6;
+}
+.screen {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  overflow: hidden;
+}
+.display,
+.overlay {
+  position: absolute;
+  inset: 0;
+}
+.display {
+  touch-action: none;
+}
+.display canvas {
+  max-width: none;
+  outline: none;
+}
+.overlay {
+  display: grid;
+  place-content: center;
+  text-align: center;
+  justify-items: center;
+  gap: 12px;
+  color: #b8c3d4;
+  background: #0f131a;
+}
+@container (max-width:705px) {
+  .tools button span {
+    display: none;
+  }
+}
