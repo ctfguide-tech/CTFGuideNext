@@ -239,38 +239,28 @@
   background: #303541;
 }
 
-.google {
-  display: flow-root;
-}
-
-/* Keep Google's popup trigger fully visible so browsers allow the click. */
 .googleButton {
-  position: relative;
-  overflow: hidden;
-  background: #202124;
-}
-
-.googleButton::after {
-  content: '';
-  position: absolute;
-  inset: 0;
+  width: 100%;
+  gap: 10px;
+  background: #1b1f28;
   border: 1px solid #3d4452;
-  border-radius: inherit;
-  pointer-events: none;
-  transition: border-color 150ms;
+  transition:
+    background-color 150ms,
+    border-color 150ms;
 }
 
-.googleButton:hover::after {
-  border-color: #69758a;
+.googleButton:hover:enabled {
+  background: #252b36;
+  border-color: #586274;
 }
 
-.googleButton:focus-within {
-  outline: 2px solid var(--link);
-  outline-offset: 4px;
+.googleButton:active:enabled {
+  background: #151820;
 }
 
-.google[inert] .googleButton {
-  opacity: 0.65;
+.googleButton:disabled {
+  cursor: wait;
+  opacity: 0.75;
 }
 
 .column > footer {

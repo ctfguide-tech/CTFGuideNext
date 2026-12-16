@@ -1,7 +1,7 @@
 import Head from 'next/head';
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
-import { GoogleLogin, useGoogleOAuth } from '@react-oauth/google';
+import { useState } from 'react';
+import { useGoogleLogin, useGoogleOAuth } from '@react-oauth/google';
 import {
   ArrowRight,
   Eye,
@@ -44,41 +44,103 @@ export function AuthLayout({ title, heading, intro, children, google, busy }) {
   );
 }
 
-// The Google Identity Services iframe expects a width in pixels (maximum 400).
 function GoogleOption({ onSuccess, onError, busy }) {
   const { clientId, scriptLoadedSuccessfully } = useGoogleOAuth();
-  const box = useRef(null);
-  const [width, setWidth] = useState(0);
+  const [pending, setPending] = useState(false);
 
-  useEffect(() => {
-    if (!box.current) return;
-    const observer = new ResizeObserver(([entry]) => {
-      setWidth(Math.min(400, Math.floor(entry.contentRect.width)));
-    });
-    observer.observe(box.current);
-    return () => observer.disconnect();
-  }, []);
+  function fail(message) {
+    setPending(false);
+    onError(message);
+  }
 
-  if (!clientId) return null;
+  const openGoogle = useGoogleLogin({
+    overrideScope: true,
+    scope: 'openid email',
+    include_granted_scopes: false,
+    prompt: 'select_account',
+    onNonOAuthError: ({ type }) => {
+      if (type === 'popup_closed') setPending(false);
+      else fail('Allow pop-ups for CTFGuide and try Google again.');
+    },
+    onError: () => fail(),
+    onSuccess: async ({ access_token: accessToken }) => {
+      try {
+        if (!accessToken) return fail();
+        const result = await fetch(
+          'https://openidconnect.googleapis.com/v1/userinfo',
+          {
+            headers: { Authorization: `Bearer ${accessToken}` },
+            signal: AbortSignal.timeout(10000),
+          },
+        );
+        if (!result.ok) return fail();
+        const { email, email_verified } = await result.json();
+        if (!email || !email_verified) return fail();
+        // The API verifies the token and account independently before creating a session.
+        await onSuccess({ email, credential: { accessToken } });
+      } catch {
+        onError();
+      } finally {
+        setPending(false);
+      }
+    },
+  });
+
+  if (!clientId || !scriptLoadedSuccessfully) return null;
+
   return (
-    <div ref={box} className={styles.google} inert={busy ? '' : undefined}>
-      {scriptLoadedSuccessfully && width > 0 && (
-        <>
-          <div className={styles.divider}>or</div>
-          <div className={styles.googleButton} data-google-button>
-            <GoogleLogin
-              theme="filled_black"
-              shape="pill"
-              logo_alignment="center"
-              width={String(width)}
-              onSuccess={onSuccess}
-              onError={onError}
-              text="continue_with"
-            />
-          </div>
-        </>
-      )}
-    </div>
+    <>
+      <div className={styles.divider}>or</div>
+      <button
+        type="button"
+        data-google-button
+        className={styles.googleButton}
+        disabled={busy || pending}
+        aria-busy={pending}
+        onClick={() => {
+          setPending(true);
+          try {
+            openGoogle();
+          } catch {
+            fail();
+          }
+        }}
+      >
+        {pending ? (
+          <LoaderCircle
+            className={styles.spinner}
+            size={19}
+            aria-hidden="true"
+          />
+        ) : (
+          <GoogleMark />
+        )}
+        Continue with Google
+      </button>
+    </>
+  );
+}
+
+function GoogleMark() {
+  return (
+    <svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        fill="#4285F4"
+        d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.05 5.05 0 0 1-2.2 3.32v2.76h3.57c2.09-1.92 3.27-4.75 3.27-8.09Z"
+      />
+      <path
+        fill="#34A853"
+        d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.76c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84A11 11 0 0 0 12 23Z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M5.84 14.11a6.6 6.6 0 0 1 0-4.22V7.05H2.18a11 11 0 0 0 0 9.9Z"
+      />
+      <path
+        fill="#EA4335"
+        d="M12 5.36c1.62 0 3.06.56 4.2 1.64l3.15-3.15A10.55 10.55 0 0 0 12 1a11 11 0 0 0-9.82 6.05l3.66 2.84C6.71 7.29 9.14 5.36 12 5.36Z"
+      />
+    </svg>
   );
 }
 

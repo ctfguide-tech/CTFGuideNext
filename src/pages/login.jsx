@@ -2,7 +2,6 @@ import Head from 'next/head';
 import Link from 'next/link';
 import router from 'next/router';
 import { useContext, useState } from 'react';
-import { jwtDecode } from 'jwt-decode';
 import { Context } from '@/context';
 import { OnboardingFlow } from '@/components/onboarding/OnboardingFlow';
 import { AuthField, AuthForm, AuthLayout } from '@/components/auth/AuthLayout';
@@ -16,16 +15,16 @@ export default function Login() {
   const [password, setPassword] = useState('');
   const [onboarding, setOnboarding] = useState(null);
 
-  async function login(credential) {
+  async function login(google) {
     if (busy) return;
     setBusy(true);
     setError('');
     try {
-      const account = credential
+      const account = google
         ? {
-            email: jwtDecode(credential).email,
+            email: google.email,
             accountType: 'GOOGLE',
-            credential,
+            credential: google.credential,
           }
         : { email: email.trim(), accountType: 'EMAIL', password };
 
@@ -37,8 +36,11 @@ export default function Login() {
           headers: { 'Content-Type': 'application/json' },
         },
       );
-      if (status === 404 && credential) {
-        setOnboarding({ email: account.email, googleCredential: credential });
+      if (status === 404 && google) {
+        setOnboarding({
+          email: account.email,
+          googleCredential: google.credential,
+        });
         return;
       }
       if (!ok || !data?.success) {
@@ -95,9 +97,11 @@ export default function Login() {
       }
       busy={busy}
       google={{
-        onSuccess: ({ credential }) => login(credential),
-        onError: () =>
-          setError('Could not sign in with Google. Please try again.'),
+        onSuccess: login,
+        onError: (message) =>
+          setError(
+            message || 'Could not sign in with Google. Please try again.',
+          ),
       }}
     >
       <AuthForm

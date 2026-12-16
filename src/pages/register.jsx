@@ -1,7 +1,6 @@
 import Head from 'next/head';
 import Link from 'next/link';
 import { useState } from 'react';
-import { jwtDecode } from 'jwt-decode';
 import { OnboardingFlow } from '@/components/onboarding/OnboardingFlow';
 import { AuthField, AuthForm, AuthLayout } from '@/components/auth/AuthLayout';
 import { fetchJson } from '@/utils/request';
@@ -31,16 +30,16 @@ export default function Register() {
     };
   }
 
-  async function beginRegistration(credential) {
+  async function beginRegistration(google) {
     if (busy) return;
-    if (!credential && password !== confirmation) {
+    if (!google && password !== confirmation) {
       setError('Passwords do not match. Please try again.');
       return;
     }
     setBusy(true);
     setError('');
     try {
-      const address = credential ? jwtDecode(credential).email : email.trim();
+      const address = google ? google.email : email.trim();
       const check = await post('/account/check-email', { email: address });
       if (check.status === 409) {
         setError('This email already has an account. Sign in instead.');
@@ -50,11 +49,11 @@ export default function Register() {
         setError('Could not check your email. Please try again later.');
         return;
       }
-      if (credential) {
+      if (google) {
         setOnboarding({
           email: address,
           accountType: 'GOOGLE',
-          googleCredential: credential,
+          googleCredential: google.credential,
           password: '',
         });
         return;
@@ -130,9 +129,11 @@ export default function Register() {
       busy={busy}
       google={
         !verifying && {
-          onSuccess: ({ credential }) => beginRegistration(credential),
-          onError: () =>
-            setError('Could not sign up with Google. Please try again.'),
+          onSuccess: beginRegistration,
+          onError: (message) =>
+            setError(
+              message || 'Could not sign up with Google. Please try again.',
+            ),
         }
       }
     >
