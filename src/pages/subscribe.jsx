@@ -77,6 +77,9 @@ export default function Subscribe() {
             CTFGuide Pro Monthly
           </h1>
           <h2 className="text-center text-lg ">
+            • Unlimited CTFGuide AI tutor usage
+          </h2>
+          <h2 className="text-center text-lg ">
             • Up to 3 terminals at once
           </h2>
           <h2 className="text-center text-lg ">• Custom profile banners</h2>

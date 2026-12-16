@@ -137,7 +137,13 @@ export function useChallengeData({
     try {
       const endpoint = `${process.env.NEXT_PUBLIC_API_URL}/challenges/${urlChallengeId}/submissions`;
       const result = await request(endpoint, 'POST', { keyword: flag });
-      const { incorrect, error, points: earnedPoints } = result ?? {};
+      const {
+        incorrect,
+        error,
+        points: earnedPoints,
+        disqualifiedByAi,
+        success: successMessage,
+      } = result ?? {};
       if (error || !result) {
         toast.error(error || 'Failed to submit flag.');
         return;
@@ -146,7 +152,11 @@ export function useChallengeData({
         toast.error(incorrect);
         return;
       }
-      onFlagSuccess(earnedPoints);
+      onFlagSuccess({
+        points: earnedPoints ?? 0,
+        disqualifiedByAi: Boolean(disqualifiedByAi),
+        message: successMessage,
+      });
     } catch (error) {
       console.error(error);
       toast.error('An unexpected error occurred.');

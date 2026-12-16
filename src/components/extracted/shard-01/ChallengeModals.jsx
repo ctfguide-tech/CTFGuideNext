@@ -3,7 +3,7 @@ import { Dialog, Transition } from '@headlessui/react';
 import Link from 'next/link';
 import Confetti from 'react-confetti';
 
-export function PointsModal({ isOpen, setIsOpen, points }) {
+export function PointsModal({ isOpen, setIsOpen, points, disqualifiedByAi = false, message = '' }) {
   const [viewport, setViewport] = useState({ width: 0, height: 0 });
 
   useEffect(() => {
@@ -33,7 +33,7 @@ export function PointsModal({ isOpen, setIsOpen, points }) {
         </Transition.Child>
 
         <div className="fixed inset-0 w-screen overflow-y-auto">
-          {viewport.width > 0 && (
+          {viewport.width > 0 && !disqualifiedByAi && points > 0 && (
             <Confetti
               width={viewport.width}
               height={viewport.height}
@@ -54,8 +54,15 @@ export function PointsModal({ isOpen, setIsOpen, points }) {
               <Dialog.Panel className="mx-auto px-20 py-14 max-w-6xl rounded bg-neutral-900 text-white">
                 <div className="flex flex-col md:flex-row gap-x-10">
                   <div className="mb-4 md:mb-0">
-                    <Dialog.Title className="text-3xl font-semibold">Nice work!</Dialog.Title>
-                    <p className="text-xl">You have been awarded {points} points.</p>
+                    <Dialog.Title className="text-3xl font-semibold">
+                      {disqualifiedByAi ? 'Challenge Solved!' : 'Nice work!'}
+                    </Dialog.Title>
+                    <p className="text-xl mt-1">
+                      {disqualifiedByAi
+                        ? message ||
+                          'Flag accepted! No points were awarded because CTFGuide AI was used on this challenge.'
+                        : `You have been awarded ${points} points.`}
+                    </p>
                     <button
                       type="button"
                       onClick={() => setIsOpen(false)}
@@ -69,7 +76,13 @@ export function PointsModal({ isOpen, setIsOpen, points }) {
                     <p className="text-lg">You did not receive any new badges.</p>
                     <h2 className="text-xl mt-2 font-semibold">REWARD SUMMARY</h2>
                     <p className="text-lg">
-                      <span className="text-green-500">+{points}</span> points
+                      {disqualifiedByAi ? (
+                        <span className="text-amber-400">0 points (AI used)</span>
+                      ) : (
+                        <>
+                          <span className="text-green-500">+{points}</span> points
+                        </>
+                      )}
                     </p>
                   </div>
                 </div>

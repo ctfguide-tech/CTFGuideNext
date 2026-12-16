@@ -104,6 +104,8 @@ export default function Challenge() {
   const [isChallengeFullscreen, setIsChallengeFullscreen] = useState(true);
   const [isPointsModalOpen, setIsPointsModalOpen] = useState(false);
   const [awardedPoints, setAwardedPoints] = useState(0);
+  const [disqualifiedByAi, setDisqualifiedByAi] = useState(false);
+  const [solveMessage, setSolveMessage] = useState('');
   const { isAuthenticated, authLoading } = useAuthentication();
   const { points, setPoints } = useContext(Context);
   const navbarPointsAnimation = useCountingAnimation(points, 1500);
@@ -139,12 +141,17 @@ export default function Challenge() {
     urlWriteupId,
     isAuthenticated,
     authLoading,
-    onFlagSuccess: (newPoints) => {
-      setAwardedPoints(newPoints);
+    onFlagSuccess: (payload) => {
+      const earned = typeof payload === 'object' ? (payload?.points ?? 0) : (payload ?? 0);
+      setAwardedPoints(earned);
+      setDisqualifiedByAi(Boolean(typeof payload === 'object' && payload?.disqualifiedByAi));
+      setSolveMessage(typeof payload === 'object' && payload?.message ? payload.message : '');
       setIsPointsModalOpen(true);
-      const newTotalPoints = points + newPoints;
-      setPoints(newTotalPoints);
-      startPointsAnimation(newTotalPoints);
+      if (earned > 0) {
+        const newTotalPoints = points + earned;
+        setPoints(newTotalPoints);
+        startPointsAnimation(newTotalPoints);
+      }
     },
   });
 
@@ -188,6 +195,8 @@ export default function Challenge() {
         isOpen={isPointsModalOpen}
         setIsOpen={setIsPointsModalOpen}
         points={awardedPoints}
+        disqualifiedByAi={disqualifiedByAi}
+        message={solveMessage}
       />
       <div className="flex flex-col text-white overflow-x-auto overflow-y-hidden min-h-0 h-screen md:min-w-[64rem]">
         {isAuthenticated ? (
@@ -230,7 +239,7 @@ export default function Challenge() {
                   onWriteupSelect={handleWriteupSelect}
                 />
               )}
-              <div className="flex w-full h-full grow basis-0" />
+              {normalizedTabKey !== 'AI' && <div className="flex w-full h-full grow basis-0" />}
               <FlagSubmissionBar
                 isAuthenticated={isAuthenticated}
                 loadingFlagSubmit={loadingFlagSubmit}
